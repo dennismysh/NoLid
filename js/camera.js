@@ -1,0 +1,33 @@
+// The camera always looks down the street. Three shots, eased between: title (close, the barista faces you),
+// chase (behind and above), over (close again, they turn round and look into the mug).
+import * as THREE from '../vendor/three.min.js';
+import { damp, clamp, lerp, smooth, noise1 } from './core/rng.js';
+const SHOTS = {
+  //            position            look at              horizontal field (portrait) / vertical field (landscape)
+  title: { p: [.55, 1.42, 3.05], t: [.08, 1.30, -1.2], h: 36, v: 40 },
+  chase: { p: [0, 2.95, 5.5],    t: [0, 1.75, -8],     h: 41, v: 50 },
+  over:  { p: [.35, 1.62, 2.55], t: [.12, 1.12, -1],   h: 37, v: 40 },
+};
+export class Camera {
+  constructor(engine) { this.e = engine; this.shot = 'title'; this.k = 1; this.from = null; this.p = new THREE.Vector3(...SHOTS.title.p); this.t = new THREE.Vector3(...SHOTS.title.t); this.f = 0; this.x = 0; this.shake = 0; this.dip = 0; this.roll = 0; this.calm = false; this.T = 1.5; }
+  cut(name) { this.shot = name; this.k = 1; this.from = null; }
+  to(name, secs = 1.5) { this.from = { p: this.p.clone(), t: this.t.clone(), f: this.f }; this.shot = name; this.k = 0; this.T = secs; }
+  hit(a) { this.shake = Math.min(1, this.shake + a); }
+  bob(a) { this.dip += a; }
+  field(s) { const a = this.e.camera.aspect; if (a >= 1.15) return s.v; const need = 2 * Math.atan(Math.tan(s.h / 2 * Math.PI / 180) / a) * 180 / Math.PI; return clamp(need, s.v, 82); }
+  update(run, dt) {
+    const S = SHOTS[this.shot], c = this.e.camera; this.k = Math.min(1, this.k + dt / this.T); const k = smooth(0, 1, this.k);
+    const heat = run.chaos.heat, chase = this.shot === 'chase', calm = this.calm ? .25 : 1;
+    this.x = damp(this.x, chase ? run.x * .72 : run.x, 7, dt); this.dip = damp(this.dip, 0, 9, dt); this.shake = damp(this.shake, 0, 5, dt);
+    const fast = chase ? smooth(9, 20, run.v) : 0, P = new THREE.Vector3(...S.p), T = new THREE.Vector3(...S.t); P.x += this.x; T.x += this.x * (chase ? .92 : 1);
+    if (chase) { P.y += run.y * .22 - (run.sliding ? .28 : 0) + this.dip; P.z -= fast * .5; T.y += run.y * .12 - (run.sliding ? .1 : 0); }
+    let F = this.field(S) + fast * 7;
+    if (this.from && k < 1) { P.lerpVectors(this.from.p, P, k); T.lerpVectors(this.from.t, T, k); F = lerp(this.from.f, F, k); }
+    this.p.copy(P); this.t.copy(T); this.f = F;
+    const n = (i, w) => noise1(911 + i, run.t * w) * 2 - 1, sh = this.shake * this.shake * .22 * calm;
+    c.position.set(P.x + n(1, 21) * sh, P.y + n(2, 23) * sh, P.z); c.lookAt(T.x + n(3, 19) * sh, T.y + n(4, 22) * sh, T.z);
+    // a horizon that is very slightly drunk, and more so the further you get
+    this.roll = damp(this.roll, -run.lean * .022 + (chase ? n(5, .23) * heat * .045 : 0), 5, dt); c.rotateZ(this.roll * calm);
+    c.fov = F; c.updateProjectionMatrix(); c.updateMatrixWorld();
+  }
+}

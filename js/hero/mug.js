@@ -1,0 +1,3 @@
+import * as THREE from '../../vendor/three.min.js'; import { Kit } from '../gfx/kit.js'; import { solo } from '../gfx/pool.js'; import { FLAG } from '../gfx/material.js';
+export class Mug { constructor(engine) { const k = new Kit(); k.paint('#ffffff').cyl(.13, .15, .26, { at: [0, .13, 0], seg: 18 }).torus(.08, .02, { at: [.17, .13, 0], rot: [Math.PI / 2, 0, 0] }).paint('#5a2d1a').cyl(.13, .13, .01, { at: [0, .262, 0], seg: 18 }); this.group = solo(k.build(), { flags: FLAG.BOLD }); }
+  update(run, dt) { this.group.rotation.set(run.coffee.tiltZ * .3, 0, run.coffee.tiltX * .3); } event(e, run) {} }
