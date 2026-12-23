@@ -84,7 +84,8 @@ export class Lab {
     if (run !== this.run) this.reset(run);
     const bar = Math.floor(run.beat / 4); if (bar !== this.lastBar) { this.lastBar = bar; this.xs.push([run.chaos.r, run.chaos.x]); if (this.xs.length > 18) this.xs.shift(); }
     if (!this.on) return;
-    const C = run.coffee, st = C.phase || C.state; this.orbit.push(st ? [st[0], st[1]] : [C.tiltX, C.tiltZ]); if (this.orbit.length > 70) this.orbit.shift();
+    const C = run.coffee; this.orbit.push([C.tiltX, C.velX]);   // scaled so that a free wave draws a circle
+    if (this.orbit.length > 70) this.orbit.shift();
     this.t += dt; if (this.t < .05) return; this.t = 0;
     const I = run.director.info || {}; this.ways.push([I.paths ?? 0, I.target ?? 0]); if (this.ways.length > 240) this.ways.shift(); this.pace.push([speedAt(run.s), run.vBase]); if (this.pace.length > 240) this.pace.shift();
     this.ink = css(U.uInk.value); this.paper = css(U.uSkyLow.value); this.hot = '#e2503c'; this.soft = 'color-mix(in srgb, ' + this.ink + ' 45%, transparent)'; this.mount.style.setProperty('--lab-ink', this.ink); this.mount.style.setProperty('--lab-paper', '#fff8ea');

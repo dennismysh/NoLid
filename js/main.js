@@ -100,7 +100,8 @@ class Game {
   draw() { this.engine.render(); }
   loop() {
     let last = performance.now(), avg = 16.7, since = 0; const f = () => {
-      requestAnimationFrame(f); const now = performance.now(), raw = Math.max(0, now - last); last = now; const dt = Math.min(raw, 50) / 1000;   // own clock: some hosts call back without a time if (this.state !== 'paused' || this.dirty) { this.tick(dt); this.draw(); }
+      requestAnimationFrame(f); const now = performance.now(), raw = Math.max(0, now - last); last = now; const dt = Math.min(raw, 50) / 1000;   // own clock: some hosts call back without a time
+      if (this.state !== 'paused' || this.dirty) { this.tick(dt); this.draw(); }
       // keep it smooth: trade sharpness for frame rate, slowly, and only while playing
       if (raw < 200) avg += (raw - avg) * .04; since += dt; if (this.state === 'play' && since > 2.5 && !Q.has('q')) { const q = this.engine.quality; if (avg > 21.5 && q > .9) { this.engine.quality = Math.max(.9, q * .84); this.engine.resize(); since = 0; avg = 17; } }
     }; requestAnimationFrame(f);
