@@ -138,7 +138,8 @@ export class Run {
         if (k.surface) { if (dx < hw + .1 && !this.airborne) this.rattle = 1; continue; }
         const over = dx - (hw + T.body); e.gap = Math.min(e.gap ?? 9, over);
         if (over < 0) {
-          const clearJump = y0 > k.h[1] - .16, clearSlide = y1 < k.h[0] + .06;
+          const clearJump = y0 > Math.max(.02, k.h[1] - .16),   // even a puddle needs feet off the ground
+            clearSlide = y1 < k.h[0] + .06;
           if (clearJump) e.how = 'jump'; else if (clearSlide) e.how = 'slide'; else if (this.grace <= 0 || k.soft) { this._hit(e); continue; }
         }
       } else if (e.s < this.s - k.depth / 2 - T.reach) {
