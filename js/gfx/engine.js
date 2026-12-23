@@ -10,6 +10,9 @@ export class Engine {
   constructor(canvas, o = {}) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve });
+    // Per-triangle ids are the same at all three corners, so either corner may provide them. Apple's Metal prefers the first; asking
+    // for it saves the driver from rebuilding every index buffer.
+    const pv = this.renderer.getContext().getExtension('WEBGL_provoking_vertex'); if (pv) pv.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL);
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.autoClear = false; this.renderer.sortObjects = true;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, .3, 700); this.U = U;
     U.uSwatch.value = makeSwatchTexture(); setHour('dawn');
@@ -24,7 +27,7 @@ export class Engine {
     this.resize();
   }
   /** Fit to the canvas's CSS size. Call on window resize or after changing .quality. */
-  resize(w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight) {
+  resize(w = this.canvas.clientWidth || innerWidth || 390, h = this.canvas.clientHeight || innerHeight || 780) {
     this.w = w; this.h = h; const q = this.quality, W = Math.max(2, Math.round(w * q)), H = Math.max(2, Math.round(h * q));
     this.renderer.setPixelRatio(1); this.renderer.setSize(W, H, false);
     this.rt?.dispose(); this.g0?.dispose(); this.g1?.dispose();

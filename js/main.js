@@ -37,12 +37,14 @@ class Game {
     this.listeners = [this.sky, this.weather, this.crowd, ...this.actors, this.pickups, this.barista, this.mug];
     this.camera = new Camera(e); this.audio = new GameAudio();
     this.settings = { muted: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get('settings', {}) };
-    this.best = store.get('best', 0); this.state = 'boot'; this.time = 1; this.acc = 0; this.slow = 0; this.bend = { x: 0, vx: 0 };
+    this.best = store.get('best', 0); this.state = 'boot'; this.time = 1; this.acc = 0; this.slow = 0; this.ease = 0; this.bend = { x: 0, vx: 0 };
     this.ui = new UI(document.getElementById('ui'), { start: d => this.start(d), pause: () => this.pause(), resume: () => this.resume(), home: () => this.title(), mute: () => this.set('muted', !this.settings.muted), calm: () => this.set('calm', !this.settings.calm), get: () => ({ ...this.settings, best: this.best }) });
     this.set('muted', this.settings.muted); this.set('calm', this.settings.calm);
     listen(this.canvas, (a, how) => this.input(a, how));
-    addEventListener('resize', () => { e.resize(); if (this.state !== 'play') this.draw(0); });
+    // follow the canvas itself, not the window: inside a viewer the page can start at zero size and grow without a resize event
+    new ResizeObserver(() => { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (w > 0 && h > 0 && (w !== e.w || h !== e.h)) { e.resize(); this.camera.update(this.run, 0); this.draw(); } }).observe(this.canvas);
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
+    addEventListener('blur', () => { if (this.lastInput === 'key') this.pause(); });   // keys go nowhere without focus
     this.title();
   }
   set(k, v) { this.settings[k] = v; store.set('settings', this.settings); if (k === 'muted') this.audio.setMuted(v); if (k === 'calm') { this.camera.calm = v; this.engine.look.wobble = v ? 0 : .35; } this.ui.settings?.(this.settings); }
@@ -58,10 +60,11 @@ class Game {
     const quick = this.state === 'over'; this.go('play'); this.run.start(); if (quick) this.camera.cut('chase'); else this.camera.to('chase', 1.7);
   }
   pause() { if (this.state === 'play') this.go('paused'); }
-  resume() { if (this.state === 'paused') this.go('play'); }
+  resume() { if (this.state === 'paused') { this.time = .02; this.ease = 1; this.go('play'); } }   // ease back in, nobody likes a cold start
   go(s) { this.state = s; this.audio.setState(s, this.run); this.ui.show(s, this.report()); }
   report() { const r = this.run; return { s: r.s, seed: r.seed, daily: r.daily, best: this.best, record: r.s > this.best, stats: r.stats, t: r.t, run: r }; }
   input(a, how) {
+    this.lastInput = how;
     if (a === 'lab') return this.ui.toggleLab(); if (a === 'mute') return this.set('muted', !this.settings.muted); if (a === 'pause') return this.state === 'paused' ? this.resume() : this.pause();
     if (this.state === 'title' || (this.state === 'over' && this.run.overT > .9)) return this.start({ daily: this.state === 'over' && this.run.daily });
     if (this.state === 'paused') return this.resume();
@@ -70,7 +73,7 @@ class Game {
   /** Advance the world by dt real seconds. */
   tick(dt) {
     const r = this.run, H = 1 / 120; if (this.state === 'paused') return;
-    this.slow = Math.max(0, this.slow - dt); this.time = damp(this.time, r.over ? .45 : this.slow > 0 ? .32 : 1, this.slow > 0 ? 26 : 7, dt); if (r.over && r.overT > 1.2) this.time = 1;
+    this.slow = Math.max(0, this.slow - dt); this.ease = Math.max(0, this.ease - dt); this.time = damp(this.time, r.over ? .45 : this.slow > 0 ? .32 : 1, this.slow > 0 ? 26 : this.ease > 0 ? 2.6 : 7, dt); if (r.over && r.overT > 1.2) this.time = 1;
     const sdt = dt * this.time; this.acc = Math.min(this.acc + sdt, .12); while (this.acc >= H) { r.step(H); this.acc -= H; }
     for (const e of r.drain()) this.event(e);
     this.show(sdt, dt);
@@ -89,13 +92,15 @@ class Game {
     const calm = this.settings.calm ? .3 : 1, want = (noise1(r.seed % 9973, r.s / 170) * 2 - 1) * .0016 * h * calm; this.bend.x = damp(this.bend.x, want, .8, sdt); U.uBend.value.set(this.bend.x, .00055 + .0005 * h * (noise1(r.seed % 7919, r.s / 230)) * calm); U.uTwist.value = (noise1(r.seed % 6151, r.s / 260) * 2 - 1) * .000022 * h * h * calm;
     L.offset = .8 + h * h * 3.2 * calm; if (!this.settings.calm) L.wobble = .35 + h * h * 1.1; L.desat = damp(L.desat, r.over ? .35 : 0, 2, dt);
     for (const w of this.worlds) w.update(r, sdt);
-    const rest = []; const lists = this.actors.map(() => []); for (const e of r.encounters) { const i = this.actors.findIndex(a => a.handles(e.kind)); i < 0 ? rest.push(e) : lists[i].push(e); } this.actors.forEach((a, i) => a.sync(r, sdt, lists[i])); this.standin.sync(r, sdt, rest); this.pickups.sync(r, sdt);
+    const lists = this.lists ||= [...this.actors, this.standin].map(() => []); for (const l of lists) l.length = 0;
+    for (const e of r.encounters) { if (e.own === undefined) { const i = this.actors.findIndex(a => a.handles(e.kind)); e.own = i < 0 ? this.actors.length : i; } lists[e.own].push(e); }
+    this.actors.forEach((a, i) => a.sync(r, sdt, lists[i])); this.standin.sync(r, sdt, lists[this.actors.length]); this.pickups.sync(r, sdt);
     const mode = r.started && !(r.over && r.overT > .25) ? 'chase' : r.over ? 'over' : 'title'; this.barista.update(r, sdt, mode); this.mug.update(r, sdt); this.camera.update(r, sdt); this.audio.update(r, dt); this.ui.update(r, dt, this.state);
   }
   draw() { this.engine.render(); }
   loop() {
-    let last = performance.now(), avg = 16.7, since = 0; const f = now => {
-      requestAnimationFrame(f); const raw = now - last; last = now; const dt = Math.min(raw, 50) / 1000; if (this.state !== 'paused' || this.dirty) { this.tick(dt); this.draw(); }
+    let last = performance.now(), avg = 16.7, since = 0; const f = () => {
+      requestAnimationFrame(f); const now = performance.now(), raw = Math.max(0, now - last); last = now; const dt = Math.min(raw, 50) / 1000;   // own clock: some hosts call back without a time if (this.state !== 'paused' || this.dirty) { this.tick(dt); this.draw(); }
       // keep it smooth: trade sharpness for frame rate, slowly, and only while playing
       if (raw < 200) avg += (raw - avg) * .04; since += dt; if (this.state === 'play' && since > 2.5 && !Q.has('q')) { const q = this.engine.quality; if (avg > 21.5 && q > .9) { this.engine.quality = Math.max(.9, q * .84); this.engine.resize(); since = 0; avg = 17; } }
     }; requestAnimationFrame(f);
@@ -107,6 +112,9 @@ try {
   // developer hooks: ?dev stops the clock; __step(seconds) advances it and draws once; __auto() lets the solver play
   window.__step = (s, fps = 60) => { const n = Math.max(1, Math.round(s * fps)); for (let i = 0; i < n; i++) { window.__pilot?.(g.run); g.tick(1 / fps); } g.draw(); return { s: +g.run.s.toFixed(1), v: +g.run.v.toFixed(1), ml: +g.run.coffee.ml.toFixed(1), state: g.state, pose: g.run.pose }; };
   window.__play = () => { g.start(); return 1; };
+  window.__auto = (on = true) => { window.__pilot = on ? run => pilot(run) : null; return on; };
+  const pilot = run => { if (!run.started || run.over || run.airborne) return; const d = run.director.pathAt(run.s + run.v * .42), want = Math.round(d.lane); if (want !== run.lane && !run.path) run.press(want < run.lane ? 'left' : 'right');
+    for (const e of run.encounters) { const u = e.at - run.s; if (e.hit || e.done || u < 0 || u > run.v * .30 + e.k.depth / 2 || Math.abs(e.lane - run.lane) > e.k.span / 2) continue; if (e.k.act === 'jump') run.press('jump'); else if (e.k.act === 'slide' && !run.sliding) run.press('slide'); } };
   g.tick(1 / 60); g.draw(); if (!DEV) g.loop();
   window.__ready = true; document.documentElement.classList.add('ready');
 } catch (err) { window.__failed = err.stack || String(err); console.error(err); }

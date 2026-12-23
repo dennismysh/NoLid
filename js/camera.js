@@ -9,7 +9,7 @@ const SHOTS = {
   over:  { p: [.35, 1.62, 2.55], t: [.12, 1.12, -1],   h: 37, v: 40 },
 };
 export class Camera {
-  constructor(engine) { this.e = engine; this.shot = 'title'; this.k = 1; this.from = null; this.p = new THREE.Vector3(...SHOTS.title.p); this.t = new THREE.Vector3(...SHOTS.title.t); this.f = 0; this.x = 0; this.shake = 0; this.dip = 0; this.roll = 0; this.calm = false; this.T = 1.5; }
+  constructor(engine) { this.e = engine; this.shot = 'title'; this.k = 1; this.from = null; this.p = new THREE.Vector3(...SHOTS.title.p); this.t = new THREE.Vector3(...SHOTS.title.t); this.f = 0; this.x = 0; this.shake = 0; this.dip = 0; this.roll = 0; this.calm = false; this.T = 1.5; this._P = new THREE.Vector3(); this._T = new THREE.Vector3(); }
   cut(name) { this.shot = name; this.k = 1; this.from = null; }
   to(name, secs = 1.5) { this.from = { p: this.p.clone(), t: this.t.clone(), f: this.f }; this.shot = name; this.k = 0; this.T = secs; }
   hit(a) { this.shake = Math.min(1, this.shake + a); }
@@ -19,7 +19,7 @@ export class Camera {
     const S = SHOTS[this.shot], c = this.e.camera; this.k = Math.min(1, this.k + dt / this.T); const k = smooth(0, 1, this.k);
     const heat = run.chaos.heat, chase = this.shot === 'chase', calm = this.calm ? .25 : 1;
     this.x = damp(this.x, chase ? run.x * .72 : run.x, 7, dt); this.dip = damp(this.dip, 0, 9, dt); this.shake = damp(this.shake, 0, 5, dt);
-    const fast = chase ? smooth(9, 20, run.v) : 0, P = new THREE.Vector3(...S.p), T = new THREE.Vector3(...S.t); P.x += this.x; T.x += this.x * (chase ? .92 : 1);
+    const fast = chase ? smooth(9, 20, run.v) : 0, P = this._P.set(S.p[0], S.p[1], S.p[2]), T = this._T.set(S.t[0], S.t[1], S.t[2]); P.x += this.x; T.x += this.x * (chase ? .92 : 1);
     if (chase) { P.y += run.y * .22 - (run.sliding ? .28 : 0) + this.dip; P.z -= fast * .5; T.y += run.y * .12 - (run.sliding ? .1 : 0); }
     let F = this.field(S) + fast * 7;
     if (this.from && k < 1) { P.lerpVectors(this.from.p, P, k); T.lerpVectors(this.from.t, T, k); F = lerp(this.from.f, F, k); }
