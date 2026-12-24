@@ -48,7 +48,7 @@ const FIGS = [
       if (T.length) { const t = T[T.length - 1]; g.fillStyle = L.ink; g.beginPath(); g.arc(cx + clamp(t[0] * k, -R, R), cy - clamp(t[1] * k, -R, R), 3.2, 0, TAU); g.fill(); }
     } },
   { title: 'Ways through', aspect: 1.9,
-    note: r => { const i = r.director.info; return i && i.paths > -1e8 ? `about ${Math.round(2 ** clamp(i.paths, 0, 40)).toLocaleString('en')} for the next few rows` : 'counting'; },
+    note: r => { const i = r.director.info; return i && i.paths > -1e8 ? `${Math.round(2 ** clamp(i.paths, 0, 40)).toLocaleString('en')} in the next few rows` : 'counting'; },
     draw(g, w, h, run, L) {
       const P = L.ways; if (P.length < 2) return; let top = 4; for (const p of P) top = Math.max(top, p[0], p[1]); const X = i => i / (P.length - 1) * (w - 6), Y = v => h - 3 - clamp(v / top, 0, 1) * (h - 8);
       g.strokeStyle = L.soft; g.setLineDash([4, 3]); g.lineWidth = 1.4; g.beginPath(); P.forEach((p, i) => i ? g.lineTo(X(i), Y(p[1])) : g.moveTo(X(i), Y(p[1]))); g.stroke(); g.setLineDash([]);

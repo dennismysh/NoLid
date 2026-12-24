@@ -82,6 +82,11 @@ body { color: var(--ink); font: 700 17px/1.3 var(--text); -webkit-text-size-adju
 #ui .route small { display: block; font-size: 13px; }
 #ui button.on-scene { color: var(--paper); }
 .title .line { font-size: 19px; --w: 2.4px; }
+@media (min-aspect-ratio: 1/1) {                          /* a wide screen is short: keep the letters above the hat */
+  .title { --tm: calc(var(--top) + clamp(8px, 2.6vh, 34px)); --wm: min(50vw, 47vh, 420px); }
+  .title .mark { top: var(--tm); width: var(--wm); } .title .line { top: calc(var(--tm) + var(--wm) * .375); font-size: clamp(14px, 2.5vh, 19px); }
+  #ui .run { min-height: clamp(52px, 10vh, 76px); font-size: clamp(32px, 6vh, 46px); } .go { gap: 2px; }
+}
 
 /* plain words when something is missing */
 .note { position: absolute; left: 50%; top: 50%; translate: -50% 0; width: min(420px, 100vw - 48px); text-align: center; font-size: 17px; line-height: 1.45; color: var(--ink); }
@@ -137,4 +142,15 @@ html.ready #cover { opacity: 0; transition: opacity .7s .05s; }
 .stamp { position: absolute; right: 12px; top: 128px; rotate: 9deg; color: var(--stamp); border: 3px solid; padding: 4px 8px; font: 400 20px/1 var(--display); }
 .acts { position: absolute; left: 50%; bottom: calc(var(--bottom) + 12px); width: min(300px, 100vw - 64px); translate: -50% 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; color: var(--ink); } #ui .again { grid-column: 1 / -1; } #ui .quiet { min-height: 46px; } .manual { position: absolute; }
 .printing .acts { pointer-events: none; }
+/* receipt.js tries these in turn until the paper fits the screen */
+[data-size~=snug] .print { font-size: 17px; line-height: 15.5px; padding-top: 18px; } [data-size~=snug] .motto { display: none; } [data-size~=snug] .logo { width: 92px; }
+[data-size~=snug] .ran { font-size: 25px; line-height: 42px; } [data-size~=snug] .ran b { font-size: 50px; } [data-size~=snug] .stamp { top: 82px; } [data-size~=snug] .bars { height: 18px; } [data-size~=snug] .last { margin: 6px 0 !important; }
+[data-size~=tight] .logo, [data-size~=tight] .bars { display: none; } [data-size~=tight] .stamp { top: 38px; } [data-size~=tight] .cut { margin-top: 3px !important; padding-top: 3px !important; }
+/* wide screens: the receipt stands beside the barista */
+@media (min-aspect-ratio: 1/1) { .slip { left: 71%; } .acts { left: 71%; } }
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) {
+  .slip { left: 72%; } .print { padding-bottom: 16px; }
+  .acts { position: fixed; left: 28%; width: 250px; padding: 10px 12px 4px; background: var(--slip); border: 2.4px solid var(--ink); border-radius: 3px 8px 4px 7px / 8px 3px 7px 4px; }
+  #ui .again { font-size: 32px; min-height: 52px; }
+}
 #ui[data-state]:not([data-state=title]) .title { visibility: hidden; }
