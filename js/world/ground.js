@@ -48,7 +48,7 @@ const SURFACE = /* glsl */`
   // light on the ground: warm where the low sun comes through the side street, pools under the lamps after dark
   float low = 1. - smoothstep(.12, .5, uSunDir.y), slant = sign(uKeyDir.x) * .42;
   float e = q + slant * (x + 1.5), shaft = low * step(1.3, e) * step(e, 9.7) * step(q, 11.) * (1. - uNight);
-  float lampQ = ${LAMPS.first} + ${LAMPS.gap}. * clamp(floor((q - ${LAMPS.first - LAMPS.gap / 2}) / ${LAMPS.gap}.), 0., 3.);
+  float lampQ = ${LAMPS.first} + ${LAMPS.gap}. * clamp(floor((q - ${(LAMPS.first - LAMPS.gap / 2).toFixed(2)}) / ${LAMPS.gap}.), 0., 3.);
   vec2 lp = vec2(ax - ${LAMPS.x - LAMPS.reach}, q - lampQ) / vec2(2.75, 3.7); float lr = dot(lp, lp);
   float pool = 0.; if (uNight > .02 && lr < 1.) { float o = uOsc[int(mod(floor(vInst.w) + (lampQ - ${LAMPS.first}) / ${LAMPS.gap}. * 2. + step(0., x), 48.))]; pool = uNight * (.34 * smoothstep(1., .86, lr) + .4 * smoothstep(.5, .36, lr)) * lampGlow(o); }
 
