@@ -34,7 +34,7 @@ class Actor {
   update(run, dt) {
     const e = this.e; this.t += dt; this.u = e.s - run.s;
     if (dt > 0) { const vx = (e.x - this.px) / dt, vz = (this.ps - e.s) / dt; this.vx = damp(this.vx, vx, 22, dt); this.vz = damp(this.vz, vz, 22, dt); this.speed = Math.hypot(this.vx, this.vz); if (this.hit < 0) this.odo += Math.hypot(vx, vz) * dt; } this.px = e.x; this.ps = e.s;
-    const ph = run.chaos.phases; this.beat = ph ? ph[this.osc] / TAU : run.beat; this.bump = false;
+    const ph = run.chaos.phases; const step = (ph ? ph[this.osc] / TAU : run.beat) - this.beat; this.beat += this.t > dt ? step - Math.round(step) : step; this.bump = false;      // follow the oscillator round without ever skipping a beat
     if (this.near >= 0) this.near += dt;
     if (e.hit) { if (this.hit < 0) { this.bump = true; this.hx = e.x; this.hs = e.s; this.hv = run.v; this.dir = Math.sign(e.x - run.x) || (this.seed < .5 ? -1 : 1); } this.hit = Math.max(0, run.t - e.hit); this._give(run); } else { this.x = e.x; this.s = e.s; }
     this.y = 0; this.look = Math.atan2(run.x - this.x, this.s - run.s);

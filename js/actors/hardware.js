@@ -13,7 +13,7 @@ import * as works from './hw-works.js';
 import * as market from './hw-market.js';
 import * as vehicles from './hw-vehicles.js';
 
-const TAU = Math.PI * 2, AFTER = 1.3;                                          // seconds a crash is worth watching
+const TAU = Math.PI * 2, AFTER = 1.3, SHADOWS = 62;                            // seconds a crash is worth watching; metres to the last shadow you can see
 const out = t => 1 - (1 - clamp(t)) ** 3, ring = (t, f, d) => Math.exp(-d * t) * Math.sin(TAU * f * t);
 
 // ---- how a whole thing gives way, t seconds after the crash (h: its Pool handle, r: its record) ----------------
@@ -51,9 +51,9 @@ export class Hardware {
 
   sync(run, dt, list) {
     uniforms.uRun.value.set(run.t, run.x, run.y, run.v); this.stamp++;
-    for (let i = 0; i < list.length; i++) { const e = list[i], r = this.of.get(e) || this._enter(e); r.stamp = this.stamp; if (e.hit && !r.hit) this._crash(r, run); if (r.moving || r.hit) this._move(r, run); }
+    for (let i = 0; i < list.length; i++) { const e = list[i], r = this.of.get(e) || this._enter(e); r.stamp = this.stamp; if (!r.hit && (e.hit || this._inTheWay(r, run))) this._crash(r, run); if (r.moving || r.hit) this._move(r, run); }
     for (let i = this.list.length - 1; i >= 0; i--) { const r = this.list[i]; if (r.stamp !== this.stamp && !(r.hit && run.t - r.hit < AFTER)) this._leave(i); else if (r.stamp !== this.stamp) this._move(r, run); }
-    for (const pool of this.all) { const on = pool.live.length > 0; pool.group.visible = on; if (on) pool.scroll(run.s); }
+    for (const pool of this.all) { const on = pool.live.length > 0; pool.group.visible = on; if (on) { pool.scroll(run.s); if (pool.shade) this._shadows(pool, run.s); } }
   }
   clear() { for (const pool of this.all) { pool.clear(); pool.group.visible = false; } this.list.length = 0; this.of.clear(); }
   /** You came close: whatever has indicators puts them on. */
@@ -66,11 +66,20 @@ export class Hardware {
     const r = { e, prop, pool, h, ry, x: e.x, s: e.s, hit: 0, away: 1, need: 0, push: 0, nimble: prop.nimble || 0, moving: !still || !!prop.clockwork, clock: Math.floor(e.seed * 47.99), stamp: 0 };
     this.of.set(e, r); this.list.push(r); return r;
   }
+  /** Just after a crash you cannot be hit again, but you can still run into something big. Then it makes way all the same. */
+  _inTheWay(r, run) { const e = r.e, d = e.s - run.s; return run.grace > 0 && r.prop.hit && e.k.act === 'dodge' && d < e.k.depth / 2 + .9 && d > -e.k.depth / 2 && Math.abs(e.x - run.x) < e.k.span * LANE / 2 + .05; }
+  /** Near copies come first in their pool, and only those are drawn into the shadow pass. */
+  _shadows(pool, s) {
+    const L = pool.live; let n = 0;
+    for (let i = 0; i < L.length; i++) if (L[i].s - s < SHADOWS) { if (i !== n) { const a = L[i], b = L[n]; L[n] = a; a._i = n; L[i] = b; b._i = i; pool.set(a); pool.set(b); } n++; }
+    pool.shade.count = n; pool.shade.visible = n > 0;
+  }
   /** Which way to give, and how far: just enough to let you through, outward if there is a choice. */
   _crash(r, run) {
-    const e = r.e, dx = run.x - e.x; r.hit = e.hit; r.x = e.x; r.s = e.s; uniforms.uShove.value = Math.max(7, run.v);
+    const e = r.e, dx = run.x - e.x; r.hit = e.hit || run.t; r.x = e.x; r.s = e.s; uniforms.uShove.value = Math.max(7, run.v);
     r.away = Math.abs(dx) > .25 ? -Math.sign(dx) : Math.abs(e.lane) > .2 ? Math.sign(e.lane) : e.seed < .5 ? -1 : 1;
-    r.need = clamp(e.k.span * LANE / 2 - .15 + .40 - Math.abs(dx), 0, 1.35); r.push = run.v * .10; r.h.a = (dx < 0 ? -1 : 1) * e.hit;
+    r.need = clamp(e.k.span * LANE / 2 + (e.k.h[1] > 2 ? .65 : .25) - Math.abs(dx), 0, 1.7);   // tall things clear the camera too
+    r.push = run.v * .10; r.h.a = (dx < 0 ? -1 : 1) * r.hit;
   }
   _move(r, run) {
     const { e, h, prop } = r;

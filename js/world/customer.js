@@ -8,7 +8,7 @@ import { person, walkInk } from '../gfx/people.js';
 import { LANE } from '../config.js';
 import { clamp, damp, smooth } from '../core/rng.js';
 
-const YELLOW = '#ffc815', HOP = .62;                          // seconds in the air
+const YELLOW = '#ffc815';
 export const COAT = { near: 46, far: 75, title: 27 };         // metres ahead: at the start, in full chaos, and before you have even noticed
 
 function model() {
@@ -29,7 +29,7 @@ export class Customer {
     this.group = solo(model(), { shadow: true, material: walkInk({ name: 'customer', local: LOCAL, surface: 's.fog = .42;' }) }); this.group.rotation.order = 'YXZ'; this.dat = this.group.mesh.material.uniforms.uDat.value;
     this.reset(null);
   }
-  reset(run) { this.ahead = COAT.title; this.x = 0; this.vx = 0; this.hop = 0; this.low = 0; this.stroll = 0; this.side = 0; this.fresh = true; }
+  reset(run) { this.ahead = COAT.title; this.x = this.settle = 0; this.near = true; this.vx = 0; this.low = 0; this.stroll = 0; this.side = 0; }
 
   update(run, dt) {
     const g = this.group;
@@ -38,15 +38,15 @@ export class Customer {
     else this.ahead += .95 * clamp(1 - (this.ahead - COAT.title) / 15) * dt;
     g.visible = this.ahead < 130; if (!g.visible) return;
 
-    const s = run.s + this.ahead, D = run.director, here = D.pathAt(s), x = here.lane * LANE + this._sidestep(run, s, dt), x0 = this.x;
-    this.x = this.fresh ? x : damp(x0, x, 18, dt); this.fresh = false; if (dt > 0) this.vx = damp(this.vx, (this.x - x0) / dt, 10, dt);
-    const act = run.started ? D.pathAt(s + run.v * .1).act : 'run';
-    if (act === 'jump' && this.hop <= 0) this.hop = HOP; this.hop = Math.max(0, this.hop - dt); const t = 1 - this.hop / HOP, y = this.hop > 0 ? 4 * 1.05 * t * (1 - t) : 0;
-    this.low = damp(this.low, act === 'slide' && this.hop <= 0 ? 1 : 0, 14, dt);
+    const s = run.s + this.ahead, D = run.director, here = D.pathAt(s), line = here.lane * LANE + this._sidestep(run, s, dt), x0 = this.x;
+    this.settle = damp(this.settle, line, 6, dt); this.x = run.started && !run.over && this.near ? line : this.settle; this.near = Math.abs(this.x - line) < .03; if (this.near) this.settle = line;
+    if (dt > 0) this.vx = damp(this.vx, clamp((this.x - x0) / dt, -9, 9), 14, dt);
+    const running = run.started && !run.over, y = running && D.heightAt ? D.heightAt(s) : 0;                      // their hop is the very jump you will have to make
+    this.low = damp(this.low, running && here.act === 'slide' ? 1 : 0, 16, dt);
     this.stroll += dt * (run.started && !run.over ? 0 : 1.1 * clamp(run.over ? 1 : 1 - (this.ahead - COAT.title) / 15));
 
     g.position.set(this.x, y, -this.ahead); g.rotation.set(0, Math.PI - clamp(this.vx * .07, -.5, .5), clamp(this.vx * .035, -.2, .2));
-    const running = run.started && !run.over, pace = running ? 1 : clamp(run.over ? .7 : .7 - (this.ahead - COAT.title) / 21);
+    const pace = running ? 1 : clamp(run.over ? .7 : .7 - (this.ahead - COAT.title) / 21);
     this.dat.set(.41, ((running ? run.beat : this.stroll) + .25) % 1, y > .02 ? .55 : pace, this.low);
   }
   /** Traffic keeps its appointments with you, not with them. If something happens to be driving where they are, they step aside, still talking. */

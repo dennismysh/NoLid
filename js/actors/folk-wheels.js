@@ -20,7 +20,7 @@ const donutwheel = {
       return { p: [x, HUB + py, pz], n, uv: [u, bit ? -1 : v] };
     }); const uv0 = (from / 4) * 2; for (let i = from, j = uv0; i < k.col.length; i += 4, j += 2) if (k.uv[j + 1] < -.5) { k.col[i] = 1; k.col[i + 1] = .90; k.col[i + 2] = .68; }        // where somebody has had a bite it is crumb, not crust
     // what is left of its fixings
-    k.print(0).paint('#5f6796').mirror(() => {}); for (const w of [2.5, 3.8]) k.box([.09, .50, .10], { at: [-.44, HUB + .56 * Math.cos(w), .56 * Math.sin(w)], rot: [w, 0, 0], one: true }); k.paint('#8d95c4').tube([[-.47, HUB - .55, .34], [-.66, HUB - .72, .50], [-.60, HUB - .98, .62], [-.74, HUB - 1.10, .82]], .026, { seg: 7, sides: 5 }); return J;
+    k.print(0).paint('#5f6796'); for (const w of [2.5, 3.8]) k.box([.09, .50, .10], { at: [-.44, HUB + .56 * Math.cos(w), .56 * Math.sin(w)], rot: [w, 0, 0], one: true }); k.paint('#8d95c4').tube([[-.47, HUB - .55, .34], [-.66, HUB - .72, .50], [-.60, HUB - .98, .62], [-.74, HUB - 1.10, .82]], .026, { seg: 7, sides: 5 }); return J;
   },
   enter(a) { a.m = { th: a.rnd(1) * TAU, jelly: new Spring(3, .16) }; },
   pose(a, run, dt) {
@@ -28,7 +28,7 @@ const donutwheel = {
     m.th += (hurt ? 7 * Math.exp(-t * 2.2) : a.speed / HUB) * dt; const d = turnTo(PI, m.th % TAU), g = .40, dip = Math.abs(d) < g ? -.13 * Math.cos(PI * d / (2 * g)) : 0, hop = d >= g && d < g + 1.3 ? .26 * Math.sin(PI * (d - g) / 1.3) : 0;      // the bite comes round once per turn: down, and up
     // it steers a little, enough to show its better side; knocked, it spins like a coin
     const side = Math.abs(Math.sin(a.e.face)) < .5 ? -.30 + .07 * Math.sin(b * PI / 2) : .10 * Math.sin(b * PI / 2); a.ry = a.e.face + side + (hurt ? a.dir * TAU * 1.5 * out(t / 1.1) : 0);
-    p.turn(J.wheel, m.th, 0, 0, 0, dip + hop + toss(t, .55, .42) + toss(t - .55, .3, .12) - Math.max(0, -j) * .0, 0, 1 + j * .035, 1 - Math.max(j, -.5) * .06, 1 - Math.max(j, -.5) * .06);
+    p.turn(J.wheel, m.th, 0, 0, 0, dip + hop + toss(t, .55, .42) + toss(t - .55, .3, .12), 0, 1 + j * .035, 1 - Math.max(j, -.5) * .06, 1 - Math.max(j, -.5) * .06);
   },
 };
 

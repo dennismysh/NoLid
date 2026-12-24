@@ -25,7 +25,7 @@ const sofa = {
     c(); k.mirror(() => k.rbox([.26, .44, .84], .06, { at: [2.25, 1.40, 0], seg: 1 }).cyl(.155, .155, .86, { at: [2.25, 1.62, 0], rot: [PI / 2, 0, 0], seg: 12 })); k.who = 3; c().rbox([.42, .40, .16], .07, { at: [-1.78, 1.76, -.10], rot: [-.25, .2, .12], seg: 1 }); k.who = 0;
     // the cat, which is not going to be told about any of this
     J.cat = k.joint([.42, 1.56, .08], J.sofa); k.paint('#f0a04b').fuse(() => k.ball([.30, .155, .215], { at: [.42, 1.66, .06], seg: 13, rings: 7 })); k.paint('#fff1dc').ball([.20, .075, .10], { at: [.40, 1.60, .20], seg: 9, rings: 5 }); k.paint('#d9812f'); for (const [x, r] of [[.30, .14], [.42, .158], [.54, .14]]) k.torus(r, .016, { at: [x, 1.665, .05], rot: [0, 0, PI / 2], seg: 8, tube: 4, arc: PI });
-    J.head = k.joint([.66, 1.63, .16], J.cat); k.paint('#f0a04b').ball([.115, .095, .10], { at: [.68, 1.645, .20], seg: 10, rings: 6 }).mirror(() => {}); for (const s of [1, -1]) k.cyl(.042, .004, .075, { at: [.68 + s * .062, 1.745, .185], rot: [0, 0, -s * .25], seg: 5 }); k.paint('#fff1dc').ball([.052, .038, .045], { at: [.68, 1.618, .28], seg: 7, rings: 4 }); k.tiny(() => { k.paint('#2a2036'); for (const s of [1, -1]) k.torus(.022, .0055, { at: [.68 + s * .046, 1.660, .292], rot: [PI / 2, 0, 0], arc: PI, seg: 5, tube: 3 }); });
+    J.head = k.joint([.66, 1.63, .16], J.cat); k.paint('#f0a04b').ball([.115, .095, .10], { at: [.68, 1.645, .20], seg: 10, rings: 6 }); for (const s of [1, -1]) k.cyl(.042, .004, .075, { at: [.68 + s * .062, 1.745, .185], rot: [0, 0, -s * .25], seg: 5 }); k.paint('#fff1dc').ball([.052, .038, .045], { at: [.68, 1.618, .28], seg: 7, rings: 4 }); k.tiny(() => { k.paint('#2a2036'); for (const s of [1, -1]) k.torus(.022, .0055, { at: [.68 + s * .046, 1.660, .292], rot: [PI / 2, 0, 0], arc: PI, seg: 5, tube: 3 }); });
     J.tail = k.joint([.16, 1.60, .16], J.cat); k.paint('#d9812f').tube([[.14, 1.62, .08], [.10, 1.60, .20], [.24, 1.59, .30], [.42, 1.59, .33]], t => .038 - .014 * t, { seg: 8, sides: 6 });
     J.zeds = [0, 1].map(() => { const j = k.joint([0, 0, 0], J.sofa); k.tiny(() => k.paint('#fffaf0', { emis: 1.6 }).slab(ZED, .16)); return j; });
     return J;
@@ -36,10 +36,10 @@ const sofa = {
     // it only ever sways upward: the edge you slide under stays where it is
     const up = toss(t, .72, .78) + toss(t - .72, .30, .10), tip = m.tip.step(dt, 0) * .5, sway = .012 * (1 + Math.sin(b * PI)); p.turn(J.sofa, 0, 0, tip, 0, up + sway + Math.abs(tip) * 1.8, 0);
     const cy = Math.max(0, toss(t - .03, .98, 1.15) - up), br = Math.sin(b * PI / 2) * .5 + .5; p.turn(J.cat, 0, hurt ? .5 * pulse(t, 0, .98) : 0, hurt ? -.5 * pulse(t, 0, .98) : 0, 0, cy, 0, 1, 1 + br * .055, 1); p.turn(J.head, 0, 0, br * -.03); p.turn(J.tail, 0, .12 * Math.max(0, Math.sin(b * TAU / 4)) ** 8, 0);
-    for (let i = 0; i < 2; i++) { const f = frac(b / 4 + i * .5), s = .24 * Math.sin(PI * Math.min(1, f * 1.15)) * (f < .87 ? 1 : 0); p.turn(J.zeds[i], 0, 0, .15 * Math.sin(f * 9), .78 + f * .34 + .05 * Math.sin(f * 7), 1.84 + f * .62 + cy, .16, s, s, s); }
+    for (let i = 0; i < 2; i++) { const f = frac(b / 4 + i * .5), s = .24 * Math.sin(PI * Math.min(1, f * 1.15)) * (f < .87 && a.u < 15 ? 1 : 0); p.turn(J.zeds[i], 0, 0, .15 * Math.sin(f * 9), .78 + f * .34 + .05 * Math.sin(f * 7), 1.84 + f * .62 + cy, .16, s, s, s); }
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, q = J.crew[i], ry = -s * PI / 2, x = s * EDGE, fast = i === m.shh ? after : 0, look = hurt ? 0 : fast * clamp(turnTo(ry, a.look), -1.4, 1.4);
-      place(p, q, x, -.045 + .015 * Math.sin(b * TAU + i * PI), 0, ry, -.10 + up * .12, s * .02 * Math.sin(b * PI), hurt ? -.55 * Math.min(1, up * 3) : .05 + .06 * Math.sin(b * PI), look); shuffle(p, q, x, 0, ry, b / 1 + i * .5);
+      place(p, q, x, -.045 + .015 * Math.sin(b * TAU + i * PI), 0, ry, -.10 + up * .12, s * .02 * Math.sin(b * PI), hurt ? -.55 * Math.min(1, up * 3) : .05 + .06 * Math.sin(b * PI), look); shuffle(p, q, x, 0, ry, b + i * .5);
       for (const h of [1, -1]) { const hz = -s * h * .23; p.at(J.sofa, s * 2.36, 1.07, hz, A); if (fast > .05 && h === (i ? 1 : -1)) { p.at(q.head, .02, 1.53, .19, B); for (let c = 0; c < 3; c++) A[c] = lerp(A[c], B[c], Math.min(1, fast * 2)); } grab(p, q, h, A[0], A[1] - .02, A[2], .6, .9, .2); }   // "shh"
     }
   },
@@ -59,7 +59,7 @@ const glass = {
     const { p, J, m } = a, t = a.hit, hurt = t >= 0, b = a.beat, after = pulse(a.near, .02, 1.6); if (a.bump) m.ring.kick(-7.5); else if (a.near >= 0 && a.near <= dt * 1.5) m.ring.kick(-.9);
     p.num[0] = m.ring.step(dt, 0); p.num[4] = a.seed * 3; const up = toss(t, .66, .70), sway = .010 * (1 + Math.sin(b * PI)); p.turn(J.pane, 0, 0, 0, 0, up + sway, 0); const scared = hurt ? smooth(0, .08, t) * (1 - smooth(.85, 1.15, t)) : 0, phew = hurt ? smooth(1.0, 1.3, t) * (1 - smooth(2, 2.4, t)) : 0;
     for (let i = 0; i < 2; i++) {
-      const s = i ? 1 : -1, q = J.crew[i], ry = -s * PI / 2, x = s * (EDGE + .02), w = b * TAU / 1;
+      const s = i ? 1 : -1, q = J.crew[i], ry = -s * PI / 2, x = s * (EDGE + .02), w = b * TAU;
       place(p, q, x, -.03 + .02 * scared - phew * .05, 0, ry, .02 + up * .1 + phew * .25, 0, hurt ? -.1 - up * .4 + phew * .5 : .04, hurt ? 0 : after * clamp(turnTo(ry, a.look), -1.4, 1.4), 0); shuffle(p, q, x, 0, ry, scared > .3 ? 0 : b + i * .5);
       p.at(J.pane, s * 2.40, 1.09, .02, A); grab(p, q, i ? 1 : -1, A[0], A[1] - .02, A[2] + .05, .6, .9, .2); p.at(J.pane, s * 2.42, 1.80, 0, B);
       // one holds, the other can never quite get that spot off
@@ -89,7 +89,7 @@ const ladder = {
     place(p, q, 0, -.02 + whirl * .04, 0, ry, .05 - whirl * .10, 0, .04, a.near >= 0 ? 0 : clamp(turnTo(yaw + ry, a.look), -1, 1) * smooth(18, 9, a.u) * .8, 0);
     if (amp > .1) walk(p, q, m.ph, amp, 0); else { const c = Math.cos(yaw), s = Math.sin(yaw), step = Math.sin((hurt ? t * 5 : a.near >= 0 ? a.near * 4 : 0) * TAU) * (whirl > 0 || (a.near >= 0 && a.near < .8) ? .07 : 0); feet(p, q, o * 1.95, 0, yaw + ry, .13, .08, -.13, -.08, Math.max(0, step), Math.max(0, -step)); }
     const jog = Math.abs(Math.sin(m.ph * TAU)) * .02 * amp; p.turn(J.ladder, 0, 0, whirl * .05 * Math.sin(t * 20), 0, jog, 0); const near = f > 0 ? -1 : 1;           // the arm on the ladder's side goes through it
-    p.at(J.ladder, -.16 * near * -1, 1.20, .22, A); grab(p, q, near, A[0], A[1], A[2], .9, .8, -.2); const pa = m.pot.step(dt, whirl * 1.1 + .08 * Math.sin(m.ph * TAU) * amp);
+    p.at(J.ladder, .16 * near, 1.20, .22, A); grab(p, q, near, A[0], A[1], A[2], .9, .8, -.2); const pa = m.pot.step(dt, whirl * 1.1 + .08 * Math.sin(m.ph * TAU) * amp);
     hand(p, q, -near, -near * (.27 + whirl * .22), .92 + whirl * .3, .02, .6, .6, .4); p.at((near > 0 ? q.armR : q.armL) + 1, -near * .205 * q.bw, .80 * q.bh, .02, B); const c = Math.cos(yaw), s = Math.sin(yaw), wx = B[0] - o * 1.95, wz = B[2]; p.turn(J.pot, 0, 0, pa * .8, c * wx - s * wz, B[1], s * wx + c * wz);
     p.turn(J.rag, .15 * Math.sin(b * PI) + whirl * .9, 0, .2 * Math.sin(b * PI / 2)); const fl = Math.abs(m.bird.step(dt, 0)); p.turn(J.bird, 0, .3 * Math.sin(b * PI / 2), fl * .2, 0, fl * .22, 0);
   },

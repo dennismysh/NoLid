@@ -80,6 +80,11 @@ body { color: var(--ink); font: 700 17px/1.3 var(--text); -webkit-text-size-adju
 #ui .main { color: var(--paper); }
 #ui .route { min-height: 52px; padding: 4px 18px; font-size: 18px; line-height: 1.2; }
 #ui .route small { display: block; font-size: 13px; }
+#ui button.on-scene { color: var(--paper); }
+.title .line { font-size: 19px; --w: 2.4px; }
+
+/* plain words when something is missing */
+.note { position: absolute; left: 50%; top: 50%; translate: -50% 0; width: min(420px, 100vw - 48px); text-align: center; font-size: 17px; line-height: 1.45; color: var(--ink); }
 
 /* until the street is there: line art on blank paper, with the coffee going in */
 html:not(.ready) #ui :is(.go, .best, .sound) { display: none; }
@@ -105,8 +110,17 @@ html.ready #cover { opacity: 0; transition: opacity .7s .05s; }
 .halt { position: absolute; right: calc(var(--right) + 92px); top: calc(var(--top) + 8px); width: 44px; height: 44px; }
 .lost { position: absolute; right: calc(var(--right) + 14px); top: calc(var(--top) + 92px); font: 400 24px/1 var(--display); opacity: 0; } .lost.go { animation: lost 1.1s both; } @keyframes lost { 0% { opacity: 0; transform: translateY(16px) } 15%, 60% { opacity: 1 } 100% { opacity: 0; transform: translateY(-10px) } }
 
-.teach { position: absolute; left: 0; right: 0; bottom: 20%; height: 150px; opacity: 0; } .teach.up { opacity: 1; }
-.t-act { position: absolute; left: 50%; bottom: 40px; width: 76px; translate: -50% 0; } .t-say { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 18px; } .t-turn { display: none; }
+.teach { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom) + 2.5%); height: 128px; opacity: 0; transition: opacity .18s; } .teach.up { opacity: 1; }
+.t-act { position: absolute; left: 50%; bottom: 32px; width: 68px; translate: -50% 0; } .t-say { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 18px; } .t-turn { display: none; }
+/* keys: one keycap, its arrow turned to the move */
+.t-arrow { transform-box: fill-box; transform-origin: center; } .is-slide .t-arrow { rotate: 180deg; } .is-left .t-arrow { rotate: -90deg; } .is-right .t-arrow { rotate: 90deg; }
+/* fingers: a hand that swipes along a drawn trail */
+.by-touch .t-turn { display: block; position: absolute; left: 50%; bottom: 34px; width: 26px; height: 96px; margin-left: -62px; } .by-touch .t-turn svg { width: 100%; height: 100%; overflow: visible; }
+.t-trail path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .t-trail .t-under { stroke: var(--ink); stroke-width: 11; } .t-trail path:not(.t-under) { stroke: var(--paper); stroke-width: 5; }
+.by-touch.is-slide .t-turn { rotate: 180deg; } .by-touch.is-left .t-turn { rotate: -90deg; translate: 48px -8px; } .by-touch.is-right .t-turn { rotate: 90deg; translate: 48px -8px; }
+.by-touch.is-jump .t-act { animation: t-up 1.1s ease-in-out infinite; } .by-touch.is-slide .t-act { animation: t-down 1.1s ease-in-out infinite; } .by-touch.is-left .t-act { animation: t-left 1.1s ease-in-out infinite; } .by-touch.is-right .t-act { animation: t-right 1.1s ease-in-out infinite; }
+@keyframes t-up { 0% { transform: translateY(16px) } 55%, 100% { transform: translateY(-14px) } } @keyframes t-down { 0% { transform: translateY(-16px) } 55%, 100% { transform: translateY(12px) } }
+@keyframes t-left { 0% { transform: translateX(26px) } 55%, 100% { transform: translateX(-26px) } } @keyframes t-right { 0% { transform: translateX(-26px) } 55%, 100% { transform: translateX(26px) } }
 .t-skin, .t-cuff, .t-top { fill: var(--paper); stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; } .t-crease, .t-arrow { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .t-side { fill: var(--side); stroke: var(--ink); stroke-width: 3; }
 
 .pause { position: absolute; inset: 0; display: grid; place-items: center; }
@@ -120,7 +134,7 @@ html.ready #cover { opacity: 0; transition: opacity .7s .05s; }
 .logo { display: block; width: 128px; margin: 0 auto 2px; fill: var(--ink); } .logo .lh { fill: none; stroke: var(--ink); stroke-width: 16; } .logo .lr { fill: none; stroke: var(--ink); stroke-width: 16; }
 .motto { text-align: center; margin-bottom: 8px !important; } .ran { text-align: center; font-size: 32px; line-height: 52px; } .ran b { font-size: 62px; font-weight: 400; }
 .cut { border-top: 2px dashed var(--ink); margin-top: 6px !important; padding-top: 6px !important; } .last { margin: 10px 0 !important; text-align: center; } .bars { display: block; width: 200px; height: 30px; margin: 0 auto; fill: var(--ink); }
-.stamp { position: absolute; right: 18px; top: 96px; rotate: 9deg; color: var(--stamp); border: 3px solid; padding: 4px 8px; font: 400 20px/1 var(--display); }
+.stamp { position: absolute; right: 12px; top: 128px; rotate: 9deg; color: var(--stamp); border: 3px solid; padding: 4px 8px; font: 400 20px/1 var(--display); }
 .acts { position: absolute; left: 50%; bottom: calc(var(--bottom) + 12px); width: min(300px, 100vw - 64px); translate: -50% 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; color: var(--ink); } #ui .again { grid-column: 1 / -1; } #ui .quiet { min-height: 46px; } .manual { position: absolute; }
 .printing .acts { pointer-events: none; }
 #ui[data-state]:not([data-state=title]) .title { visibility: hidden; }

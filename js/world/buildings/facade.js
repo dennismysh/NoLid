@@ -160,7 +160,7 @@ void masonry(inout Surf s, float U, float W, float nb, vec2 px, int mode, vec3 V
 `;
 
 // Roofs, trims and metal: the plainer parts of a model.
-const PARTS_PLAIN = (extra = '') => /* glsl */`
+export const PARTS_PLAIN = (extra = '') => /* glsl */`
 bool plainPart(inout Surf s, int part, vec3 dl, vec2 du, vec3 V){
   float seed = vInst.x; vec3 paint = vCol; float B = 1. + floor(seed * 197.) + vFid * 7.;
   if (part == ${PART.ROOF}) { s.col = mix(rgb(vPal.w), vec3(.62, .56, .68), .5); return true; }

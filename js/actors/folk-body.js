@@ -120,5 +120,3 @@ export function feet(p, J, x, z, ry, lx = .11, lz = .05, rx = -.11, rz = -.05, l
 export function hand(p, J, sd, x, y, z, out = .7, down = .7, back = .3) { p.at(J.chest, x * J.bw, y * J.bh, z * J.bw, P); p.dir(J.chest, sd * out, -down, -back, Q); p.reach(sd > 0 ? J.armL : J.armR, P[0], P[1], P[2], Q[0], Q[1], Q[2]); }
 /** A hand at a point of the actor's space. */
 export function grab(p, J, sd, x, y, z, out = .7, down = .7, back = .3) { p.dir(J.chest, sd * out, -down, -back, Q); p.reach(sd > 0 ? J.armL : J.armR, x, y, z, Q[0], Q[1], Q[2]); }
-/** Hands on hips. */
-export const akimbo = (p, J, k = 1) => { hand(p, J, 1, .215, .98 + (1 - k) * .1, .03, 1, .05, .5); hand(p, J, -1, -.215, .98 + (1 - k) * .1, .03, 1, .05, .5); };

@@ -9,8 +9,8 @@ import { Bassist, Drummer, Pianist, Singer } from './players.js';
 // Each player listens to one of the city's 48 oscillators. In step, they are one band; as the city lets go, each drifts by
 // its own few milliseconds [slip, s], swings its own way, and wanders off pitch [cents].
 const EAR = { bass: { osc: 3, slip: .020, cents: 9 }, drums: { osc: 11, slip: .015, cents: 0 }, keys: { osc: 19, slip: .034, cents: 7 }, vibes: { osc: 29, slip: .044, cents: 6 }, horn: { osc: 41, slip: .052, cents: 20 } };
-// Distances at which things happen (they wait for the next good moment, usually four or eight bars).
-const ENTER = { piano: 42, lead: 88, walk: 430, even: 1120, cross: 1850 };
+// Distances at which things happen. They wait for the next section, which is planned a bar and a half before it starts.
+const ENTER = { piano: 42, lead: 64, walk: 430, even: 1120, cross: 1850 };
 const FORM = ['A', 'Z', 'B', 'Z'];
 
 export class Band {

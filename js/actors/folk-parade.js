@@ -26,7 +26,7 @@ const tuba = {
     const { p, J, m } = a, t = a.hit, hurt = t >= 0, f = frac(run.beat), oom = Math.exp(-6 * f), pah = Math.exp(-7 * frac(run.beat + .5)) * .45, travel = clamp(a.speed / 9, 0, .55); if (a.bump) { m.wob.kick(9 * a.dir); m.lean.kick(6); } const wob = m.wob.step(dt, 0), lean = m.lean.step(dt, 0), parp = hurt ? pulse(t, 0, .42) : 0, after = pulse(a.near, 0, 1.3);
     a.ry = a.e.face + (hurt ? a.dir * TAU * out(t / .85) : 0); const bob = .035 * Math.sin(PI * frac(run.beat * 2)) + toss(t, .36, .18);
     place(p, J, 0, bob, 0, 0, -.06 - lean * .16, .05 * Math.sin(run.beat * TAU) * (hurt ? 0 : 1), -.05, after * glance(a), 0, .10 * Math.sin(run.beat * TAU) + after * glance(a) * .3); march(p, J, run.beat, hurt ? .35 : 1, travel);
-    const puff = Math.max(oom, pah, parp * 1.6); p.turn(J.cheeks, 0, 0, 0, 0, 0, 0, .7 + puff * .75); p.turn(J.hat, 0, 0, wob * .05, 0, .02 * oom + toss(t - .02, .62, .50) - 0, 0); p.turn(J.horn, 0, 0, wob * .04); const s = 1 + .10 * oom + .05 * pah + .28 * parp; p.turn(J.bell, wob * .06, wob * .10, 0, 0, 0, 0, s, 1 + .10 * puff, s);
+    const puff = Math.max(oom, pah, parp * 1.6); p.turn(J.cheeks, 0, 0, 0, 0, 0, 0, .7 + puff * .75); p.turn(J.hat, 0, 0, wob * .05, 0, .02 * oom + toss(t - .02, .62, .50), 0); p.turn(J.horn, 0, 0, wob * .04); const s = 1 + .10 * oom + .05 * pah + .28 * parp; p.turn(J.bell, wob * .06, wob * .10, 0, 0, 0, 0, s, 1 + .10 * puff, s);
     hand(p, J, 1, .10 + .02 * Math.sin(run.beat * PI), 1.10, .40, 1, .5, .1); hand(p, J, -1, -.27, .98, .30, 1, .4, .2);
   },
 };
@@ -74,7 +74,7 @@ const balloons = {
 };
 
 // ---- duck: it is only passing through -----------------------------------------------------------------------------
-const YELLOW = '#ffd23f', REEL = [[1, 0], [-1, 1]];
+const YELLOW = '#ffd23f', PUPIL = '#2b2040', SIDES = [1, -1];
 const duck = {
   max: 3,
   build(k) {
@@ -85,22 +85,21 @@ const duck = {
     J.wing = []; k.mirror(() => { J.wing.push(k.joint([1.72, 3.55, .35], J.duck)); k.ball([.34, .78, 1.15], { at: [2.0, 3.05, -.15], rot: [.20, 0, .16], seg: 14, rings: 9 }); });
     J.head = k.joint([0, 4.30, .55], J.duck); k.ball([1.26, 1.20, 1.20], { at: [0, 5.22, .72], seg: 20, rings: 11 }); k.print(0); k.paint(YELLOW, { emis: .28 }); for (const [x, r, h] of [[0, 0, .52], [.13, -.5, .40], [-.13, .5, .40]]) k.pill([.09, .05], h, { at: [x, 6.42 + h * .3, .62], rot: [-.25, 0, r], seg: 7, rings: 2 });
     k.paint('#ff9a3c', { emis: .25 }).print(PRINT.GLOSS).ball([.72, .19, .66], { at: [0, 5.12, 1.98], rot: [-.10, 0, 0], seg: 16, rings: 8 }).print(0); J.jaw = k.joint([0, 4.98, 1.55], J.head); k.paint('#f07f2a').ball([.58, .13, .52], { at: [0, 4.95, 1.92], rot: [.06, 0, 0], seg: 14, rings: 7 });
-    k.on(J.head).mirror(() => { k.paint(DARK2).ball([.17, .22, .10], { at: [.60, 5.52, 1.735], rot: [-.25, .52, 0], seg: 12, rings: 7 }); k.tiny(() => k.paint('#ffffff', { emis: 1.4 }).ball([.05, .06, .04], { at: [.62, 5.60, 1.835], seg: 7, rings: 4 }).paint('#ffab8a', { emis: .3 }).ball([.19, .13, .06], { at: [.88, 5.10, 1.535], rot: [0, .75, 0], seg: 10, rings: 5 })); });
+    k.on(J.head).mirror(() => { k.paint(PUPIL).ball([.17, .22, .10], { at: [.60, 5.52, 1.735], rot: [-.25, .52, 0], seg: 12, rings: 7 }); k.tiny(() => k.paint('#ffffff', { emis: 1.4 }).ball([.05, .06, .04], { at: [.62, 5.60, 1.835], seg: 7, rings: 4 }).paint('#ffab8a', { emis: .3 }).ball([.19, .13, .06], { at: [.88, 5.10, 1.535], rot: [0, .75, 0], seg: 10, rings: 5 })); });
     J.lids = k.joint([0, 5.52, 1.60], J.head); k.paint('#f2b92f', { emis: .2 }).mirror(() => k.ball([.205, .25, .135], { at: [.60, 5.53, 1.730], rot: [-.25, .52, 0], cut: .52, seg: 12, rings: 4 }));
-    J.crew = REEL.map(([, i]) => { const q = figure(k, { who: i + 1, wear: 'uniform', top: RED, bottom: '#fff3dc', gloves: '#ffffff', shoe: '#5b4a78', hat: 'cap', hatColor: '#fff6e6' }); return q; });
+    J.crew = SIDES.map((_, i) => figure(k, { who: i + 1, wear: 'uniform', top: RED, bottom: '#fff3dc', gloves: '#ffffff', shoe: '#5b4a78', hat: 'cap', hatColor: '#fff6e6' }));
     J.rope = [0, 1, 2, 3].map(() => { const j = k.joint([0, 0, 0], 0); k.paint('#fff6e6', { emis: .3 }); wire(k, .018, .32); return j; }); return J;
   },
   enter(a) { a.m = { jelly: new Spring(1.9, .13), ph: a.rnd(1), wake: 0 }; },
   pose(a, run, dt) {
     const { p, J, m } = a, t = a.hit, hurt = t >= 0, b = a.beat, after = pulse(a.near, 0, 1.8); if (a.bump) m.jelly.kick(7); else if (a.near >= 0 && a.near <= dt * 1.5) m.jelly.kick(1.2); const j = m.jelly.step(dt, 0), up = .05 * (1 + Math.sin(b * PI / 2)) + toss(t, .85, .72);
-    p.num[7] = 1; m.wake = damp(m.wake, hurt && t < .9 ? 1 : after * .5, 9, dt); const back = Math.cos(a.ry) < 0;
+    p.num[7] = 5.4 * smooth(5.4, 1.2, a.u); m.wake = damp(m.wake, hurt && t < .9 ? 1 : after * .5, 9, dt); const back = Math.cos(a.ry) < 0;
     p.turn(J.duck, .012 * Math.sin(b * PI / 2 + 1), 0, .018 * Math.sin(b * PI / 4), 0, up, 0, 1 - j * .045, 1 + Math.max(j, -.4) * .085, 1 - j * .045); p.turn(J.head, .03 * Math.sin(b * PI / 2) + (back ? 0 : after * .16), .16 * Math.sin(b * PI / 8) + after * clamp(turnTo(a.ry, a.look), -.5, .5), j * .05); p.turn(J.jaw, m.wake * .42); p.turn(J.lids, -m.wake * .95); for (let i = 0; i < 2; i++) p.turn(J.wing[i], 0, 0, (i ? -1 : 1) * (.05 + .05 * Math.sin(b * PI) + Math.abs(j) * .5));
     // two people who thought they were taking the duck for a walk
     const amp = clamp(a.speed / 2, 0, 1) * (hurt ? 0 : 1); m.ph += a.speed * dt / (.9 + .38 * a.speed); for (let i = 0; i < 2; i++) {
-      const [s] = REEL[i], q = J.crew[i], x = s * 2.84, lean = .16 + .05 * Math.sin(b * PI + i) + (hurt ? .2 * pulse(t, 0, .8) : 0), y = -.02 + toss(t - i * .05, .5, .22), ry = amp > .1 ? 0 : -s * .5; place(p, q, x + s * .06, y, .1, ry, -.04, s * lean, -.35, after * clamp(turnTo(a.ry + ry, a.look), -1.2, 1.2)); if (amp > .1) walk(p, q, m.ph + i * .5, amp * .8, 0); else feet(p, q, x - s * .10, .1, ry, .15, .10, -.15, -.10, y > 0 ? y : 0, y > 0 ? y : 0);
+      const s = SIDES[i], q = J.crew[i], x = s * 2.84, lean = .16 + .05 * Math.sin(b * PI + i) + (hurt ? .2 * pulse(t, 0, .8) : 0), y = -.02 + toss(t - i * .05, .5, .22), ry = amp > .1 ? 0 : -s * .5; place(p, q, x + s * .06, y, .1, ry, -.04, s * lean, -.35, after * clamp(turnTo(a.ry + ry, a.look), -1.2, 1.2)); if (amp > .1) walk(p, q, m.ph + i * .5, amp * .8, 0); else feet(p, q, x - s * .10, .1, ry, .15, .10, -.15, -.10, y > 0 ? y : 0, y > 0 ? y : 0);
       for (let h = 0; h < 2; h++) { const sd = h ? -1 : 1, hx = x - s * (.16 + h * .04), hy = 1.38 + .12 * h + y, hz = .22 - h * .14; grab(p, q, sd, hx, hy, hz, .6, .9, .1); p.at(J.duck, s * 1.93, 2.95, h ? -.85 : .85, B); p.line(J.rope[i * 2 + h], hx, hy, hz, B[0], B[1], B[2]); }
     }
   },
 };
-const DARK2 = '#2b2040';
 export const PARADE = { tuba, drum, balloons, duck };

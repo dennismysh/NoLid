@@ -51,8 +51,9 @@ float seg2(vec2 p, vec2 a, vec2 b){ p -= a; b -= a; return length(p - b * clamp(
 `;
 const SURFACE = /* glsl */`
   #ifndef SHADOW
-  // something as big as a house must not sit between you and the street: where it nears the camera it opens like a curtain
-  if (vNum.w > .5 && vWorld.z > mix(.9, -2.2, smoothstep(1.9, 3.2, vWorld.y))) discard;
+  // something as big as a house must not stand between you and the street: a round window (vNum.w metres wide) opens in it as you arrive
+  if (vNum.w > .01 && (vWorld.y > 2.02 ? length((vRest.xy - vec2(0., 3.9)) * vec2(1., .8)) < vNum.w : vWorld.z > .9 && abs(vWorld.x) < 2.5)) discard;
+  if (vNum.y > .5 && dist > 13.) s.flags = 0.;   // a flock far off would be all outline
   s.emis = max(s.emis, .13);                     // after dark the lamps pick out whoever is in your way
   if (vSlot > 2.5 && vSlot < 3.5) s.col = mix(s.col, vec3(.66, .62, .78), .20);        // trousers, a shade lighter than the crowd's: these legs must be seen moving
   int code = int(vCode + .5); vec3 R = vRest;
@@ -89,7 +90,7 @@ const SURFACE = /* glsl */`
   } else if (code == 10) {                       // SPOTS
     float v = vnoise(R.xy * 8. + R.z * 5. + vInst.x * 50.), px = fwidth(v), b = smoothstep(.60, .60 + px, v); s.col = mix(s.col, vec3(.42, .29, .27), b); s.id += px < .25 ? step(.5, b) * 21. : 0.;
   } else if (code == 11) {                       // LIT: a face with a telephone in front of it
-    float up = smoothstep(.2, 1., s.n.z + .3) ; s.col = mix(s.col, vec3(.74, .96, 1.), .42 * up); s.emis = max(s.emis, .75 * up); s.shade = 0.;
+    float up = smoothstep(.2, 1., s.n.z + .3) * vNum.x; s.col = mix(s.col, vec3(.74, .96, 1.), .36 * up); s.emis = max(s.emis, .68 * up);
   } else if (code == 12) {                       // SPOKES
     float a = atan(vUv.y - .5, vUv.x - .5) * 1.273, r = length(vUv - .5), w = fwidth(a), on = step(r, .44) * step(.06, r); float sp = step(abs(fract(a) - .5), .09 / max(r * 3., .2)); s.col = mix(s.col, s.col * .72, sp * on); s.id += on * sp * step(r > .1 ? w : 1., .3) * 5.;
   } else if (code == 13) {                       // WEAVE: upholstery with opinions

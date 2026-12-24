@@ -1,8 +1,8 @@
 // People on foot with other things on their mind.
 import { SLOT } from '../gfx/kit.js';
-import { clamp, damp, lerp, smooth } from '../core/rng.js';
+import { clamp, lerp, smooth } from '../core/rng.js';
 import { Spring, TAU, pulse, toss, turnTo } from './folk-rig.js';
-import { figure, hair, hat, walk, bobOf, place, feet, hand, grab, akimbo } from './folk-body.js';
+import { figure, hair, hat, walk, bobOf, place, feet, hand, grab } from './folk-body.js';
 import { PRINT, WARP } from './folk-ink.js';
 
 const A = [0, 0, 0], B = [0, 0, 0], PI = Math.PI, out = t => 1 - (1 - clamp(t)) ** 3;
@@ -38,6 +38,7 @@ const phone = {
     if (a.bump) { m.lean.kick(9); m.sway.kick(11 * a.dir); } const lean = m.lean.step(dt, 0), sway = m.sway.step(dt, -a.speed * .06), shift = Math.sin(a.beat * PI) * .06 * (1 - amp);
     // the telephone is held like a candle; knocked, it goes up, everybody holds their breath, and it is caught
     const up = toss(t, .80, .85), spin = t >= 0 && t < .8 ? t / .8 * TAU * 2 : 0, open = Math.min(1, up * 3), nod = t >= 0 && t < 1 ? .25 - up : .50 - after * .5 + .03 * Math.sin(a.beat * TAU);
+    p.num[4] = 1 - open;
     place(p, J, 0, bobOf(m.ph, amp) - Math.abs(lean) * .05, 0, 0, .24 - lean * .25, shift + lean * .12 * a.dir, nod, after * eyes(a), -shift);
     if (t < 0 && amp > .1) walk(p, J, m.ph, amp, 0); else feet(p, J, 0, 0, 0, .13, .09, -.13, -.07);
     p.at(J.chest, -.02, 1.33, .40, A); const y = Math.min(A[1] + up, 1.62); p.turn(J.phone, .42 - spin, 0, .05, A[0], A[1] + up, A[2] + up * .1);
@@ -165,7 +166,7 @@ const mime = {
     const w = Math.sin(t * 13) * .03 * told, hz = W - .03, dip = Math.min(0, ring) * .05;
     const LX = lerp(lx, .55, told), LY = lerp(ly, 1.06 + w, told), RX = lerp(rx, -.55, told), RY = lerp(ry, 1.06 - w, told), z = lerp(hz + dip, .12, told); grab(p, J, 1, LX, LY - .05, z - .045, .9, .7, .2); grab(p, J, -1, RX, RY - .05, z - .045, .9, .7, .2);
     p.at(J.armL + 1, .205, .80, .01, A); p.at(J.armR + 1, -.205, .80, .01, B); const flat = 1 - told; p.turn(J.palm[0], -told * 1.3, 0, -lx * .35 * flat - told * .8, lerp(A[0], LX, flat), lerp(A[1], LY + .02, flat), lerp(A[2], z, flat)); p.turn(J.palm[1], -told * 1.3, 0, -rx * .35 * flat + told * .8, lerp(B[0], RX, flat), lerp(B[1], RY + .02, flat), lerp(B[2], z, flat));
-    const seen = hurt ? Math.max(0, 1 - t * 1.5) : 0; p.turn(J.wall, ring * .02, 0, 0, 0, 0, W, seen > 0 ? 1 : 0); p.num[4] = ring * .3; a.set.cast.pane.visible = a.set.cast.live.some(h => h.pane); a.h.pane = seen > 0;
+    const seen = hurt ? Math.max(0, 1 - t * 1.5) : 0; p.turn(J.wall, ring * .02, 0, 0, 0, 0, W, seen > 0 ? 1 : 0); p.num[4] = ring * .3; a.h.seen = seen > 0; let any = false; for (const h of a.set.cast.live) any ||= !!h.seen; a.set.cast.pane.visible = any;      // an invisible wall costs nothing
   },
 };
 

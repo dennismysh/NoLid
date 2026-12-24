@@ -68,6 +68,7 @@ class Game {
     if (a === 'lab') return this.ui.toggleLab(); if (a === 'mute') return this.set('muted', !this.settings.muted); if (a === 'pause') return this.state === 'paused' ? this.resume() : this.pause();
     if (this.state === 'title' || (this.state === 'over' && this.run.overT > .9)) return this.start({ daily: this.state === 'over' && this.run.daily });
     if (this.state === 'paused') return this.resume();
+    if (this.state === 'play' && this.run.over) { if (this.run.overT > .9) this.receipt?.(); return; }     // impatient? straight to the bill
     if (this.state === 'play') this.run.press(a === 'tap' || a === 'any' ? 'jump' : a);
   }
   /** Advance the world by dt real seconds. */
@@ -82,7 +83,7 @@ class Game {
     const r = this.run, c = this.camera;
     if (e.type === 'hit') { c.hit(e.soft ? .18 : .75); if (!e.soft && e.shield !== 'donut') this.slow = .11; if (navigator.vibrate) try { navigator.vibrate(e.soft ? 12 : [35, 30, 45]); } catch {} }
     if (e.type === 'land') c.bob(e.hard ? -.22 : -.10);
-    if (e.type === 'empty') { this.audio.event(e, r); this.camera.to('over', 2.1); const rec = r.s > this.best; const rep = { ...this.report(), record: rec }; if (rec) { this.best = Math.floor(r.s); store.set('best', this.best); } setTimeout(() => { if (this.run === r) { this.state = 'over'; this.audio.setState('over', r); this.ui.show('over', rep); } }, DEV ? 0 : 1500); }
+    if (e.type === 'empty') { this.audio.event(e, r); this.camera.to('over', 2.1); const rec = r.s > this.best; const rep = { ...this.report(), record: rec }; if (rec) { this.best = Math.floor(r.s); store.set('best', this.best); } this.receipt = () => { if (this.run === r && this.state === 'play') { this.state = 'over'; this.audio.setState('over', r); this.ui.show('over', rep); } }; setTimeout(this.receipt, DEV ? 0 : 2300); }
     for (const l of this.listeners) l.event(e, r); this.particles.event(e, r, this.barista, this.mug); if (e.type !== 'empty') this.audio.event(e, r); this.ui.event(e, r);
   }
   /** Bring everything you see and hear in line with the simulation. */

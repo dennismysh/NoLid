@@ -57,7 +57,7 @@ export class Crowd {
     this._furniture(n, b, run);
 
     // people on their way somewhere, spread evenly but not regularly
-    const m = Math.round(BLOCK * WALKERS[scene] * busy), u = R.next();
+    const m = Math.round(BLOCK * WALKERS[scene] * busy * (n < 3 ? 1.6 : 1)), u = R.next();                    // the first streets are full: that is where they still all keep step
     for (let i = 0; i < m; i++) {
       const s = s0 + mod(u + i * .6180339887, 1) * BLOCK, side = i % 2 ? 1 : -1, way = R.chance(scene === 'rush' ? .72 : .5) ? 1 : -1, p = this._walker(R.pick(who), s, side, way, twin);
       if (odd === 'back' && R.chance(.5)) p.back = true; if (odd === 'balloon') this._give(p, HELD.BALLOON, 'balloon'); if (odd === 'yellow') this._yellow(p); if (odd === 'still') p.role = 'still'; if (odd === 'sky') p.sky = true; if (odd) continue;
@@ -118,7 +118,7 @@ export class Crowd {
   }
   /** Keep right: on both sidewalks, those who come and those who go have a side of their own. */
   _walker(kind, s, side, way, twin) {
-    const p = this._person(kind, s, side * ((side * way > 0 ? 5.45 : 4.62) + this.R.range(-.3, .3)), twin); p.role = 'walk'; p.way = way; p.stride = p.gait; p.ry = way > 0 ? Math.PI : 0;
+    const p = this._person(kind, s, side * ((side * way > 0 ? 5.45 : 4.62) + this.R.range(-.3, .3)), twin); p.role = 'walk'; p.way = way; p.stride = p.gait; p.ry = way > 0 ? Math.PI : 0; p.x = this._round(p);
     p.foot = way > 0 ? 0 : .5; return p;                                                                   // those coming towards you start on the other foot, so that the whole street sways to the same side
   }
   _stand(kind, s, x, face, pose) { const p = this._person(kind, s, x); p.role = 'stand'; p.face = p.ry = face; if (!p.held || pose === 'behind') this._give(p, 0, pose); return p; }
@@ -200,10 +200,12 @@ export class Crowd {
       const p = P[i]; if (p.s > run.s + 95) break;
       for (let j = i + 1; j < P.length && P[j].s - p.s < 1.0; j++) { const o = P[j]; if (o.lead === p || p.lead === o || (p.lead && p.lead === o.lead) || p.lift || o.lift) continue; const dx = o.x - p.x, gap = .56 - Math.abs(dx); if (gap <= 0 || o.x * p.x < 0) continue; const f = gap * k * (dx < 0 ? -1 : 1); if (p.role === 'walk' && !p.lead) p.x -= f; if (o.role === 'walk' && !o.lead) o.x += f; }
       if (p.role !== 'walk' || p.lead) continue;
-      let home = p.home; for (const o of this.solid) if (Math.abs(o.s - p.s) < o.r + 1.3 && Math.abs(o.x - home) < o.r + .32) home = Math.sign(home) * Math.max(4.3, Math.abs(o.x) - o.r - .34);
-      p.x += (home - p.x) * Math.min(1, dt * 1.5); const ax = clamp(Math.abs(p.x), 4.25, 6.02); p.x = Math.sign(p.home) * ax;
+      p.x += (this._round(p) - p.x) * Math.min(1, dt * 1.5); const ax = clamp(Math.abs(p.x), 4.25, 6.02); p.x = Math.sign(p.home) * ax;
     }
   }
+
+  /** Where this person would like to walk, given what stands there. */
+  _round(p) { let x = p.home; for (let i = 0; i < this.solid.length; i++) { const o = this.solid[i]; if (Math.abs(o.s - p.s) < o.r + 1.3 && Math.abs(o.x - x) < o.r + .32) x = Math.sign(x) * Math.max(4.3, Math.abs(o.x) - o.r - .34); } return x; }
 
   _draw(run) {
     const P = this.people, co = this.company, cam = this.engine.camera, half = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, cx = cam.position.x, cz = cam.position.z; let full = true, sun = true; co.begin();

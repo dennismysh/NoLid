@@ -4,12 +4,12 @@ import { beatLen } from '../sim/pace.js';
 import { damp } from '../core/rng.js';
 
 /** Follows run.beat. The simulation moves in steps of 1/120 s and frames come when they like, so the raw beat jitters by
- *  a few milliseconds; the clock coasts at the tempo the legs imply and leans gently towards the truth. */
+ *  a few milliseconds and is half a step behind on average (hence rate / 240); the clock coasts at the tempo the legs imply and leans gently towards the truth. */
 export class FootClock {
   constructor() { this.reset(); }
   reset() { this.t = -1; this.q = 0; this.rate = 0; this.push = 0; this.scale = 1; this.runT = 0; this.jumped = true; }
   follow(run, now) {
-    const q = run.beat * 2, dt = now - this.t, L = beatLen(run.s) / 2; this.jumped = false;
+    const q = run.beat * 2 + this.rate / 240, dt = now - this.t, L = beatLen(run.s) / 2; this.jumped = false;
     if (this.t < 0 || dt <= 0 || dt > .5) { if (dt === 0) return; this.q = q; this.jumped = true; this.scale = this.t < 0 ? 1 : this.scale; }
     else {
       this.scale = damp(this.scale, Math.min(1.5, (run.t - this.runT) / dt), 14, dt);           // slow motion is sim time running behind real time

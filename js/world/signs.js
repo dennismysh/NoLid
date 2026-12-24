@@ -233,7 +233,7 @@ const frontInk = sheet => cityInk({
     float side = vArt.x, e = .26, ud = side < 0. ? u - e : W - e - u, night = smoothstep(.12, .7, uNight); int kind = int(vArt.y + .5); bool open = vArt.w > .5; s.id = B + 2.;
     s.col = paint * .9; float dw = 1.08; bool door = ud < dw;
     float uw = side < 0. ? u - e - dw - .1 : u - e, ww = W - 2. * e - dw - .1, sill = .46, head = top - .10;
-    vec3 warm = mix(vec3(.64, .47, .47), lamplight(vInst.x * 3.) * 1.02, open ? .30 + .62 * max(night, vArt.w > 1.5 ? .75 : 0.) : 0.);
+    vec3 warm = mix(vec3(.64, .47, .47), lamplight(vInst.x * 3.) * 1.02, open ? .30 + .62 * max(night, vArt.w > 1.5 ? .9 : 0.) : 0.);
     if (kind == ${G.SHUT}) {                                                                    // shutters down, and a note
       float slat = strip(fract(y / .15) * .15 - .075, .018, px.y) * (1. - smoothstep(.05, .1, px.y)); s.col = vec3(.66, .65, .74) * (1. - .16 * slat); if (y < .1) s.col *= .8;
       vec2 n = vec2(vLocal.x - .3, y - 1.55); if (max(abs(n.x) - .34, abs(n.y) - .24) < 0.) { s.col = ivory; s.id = B + 5.; if (abs(fract(n.y / .11) - .5) < .16 && abs(n.x) < .24 && px.x < .06) s.col = vec3(.45, .38, .5); }
@@ -245,9 +245,9 @@ const frontInk = sheet => cityInk({
       vec2 q = vec2(uw, y - sill - .12); float near = 1. - smoothstep(.10, .20, px.x); vec3 back = warm * mix(.86, 1.06, smoothstep(0., 2.2, q.y)); vec4 g = goods(q, kind, vInst.x, px);
       float shelf = kind == ${G.CLOTHES} || kind == ${G.TABLES} || kind == ${G.WASHERS} ? 0. : strip(q.y - floor(q.y / .66 + .5) * .66 + .02, .022, px.y); back = mix(back, back * .70, shelf);
       vec3 c = mix(back, mix(g.rgb * mix(.80, 1., night), back, .12), g.a * near * step(q.y, head - sill - .62)); if (near < 1. ) c = mix(c, mix(back, swatch(15., floor(uw / .9) * .37 + vInst.x), .22 * step(q.y, 1.2)), 1. - near);
-      vec3 sky = raw(mirrored(s.n, V, vec2(0.)), s.n); float glint = step(abs(fract((uw + q.y * .62) / 2.7 + vInst.x) - .5), .055) + step(abs(fract((uw + q.y * .62) / 2.7 + vInst.x) - .62), .02); c = mix(c, sky, (.16 + .22 * glint) * (1. - night));
+      vec3 sky = raw(mirrored(s.n, V, vec2(0.)), s.n); float glint = step(abs(fract((uw + q.y * .62) / 2.7 + vInst.x) - .5), .055) + step(abs(fract((uw + q.y * .62) / 2.7 + vInst.x) - .62), .02); c = mix(c, sky, (.16 + .22 * glint) * (1. - night) * (vArt.w > 1.5 ? .5 : 1.));
       if (bits > .5 && y > top - .75) c *= .80;                                                  // the awning's shade
-      s.col = mix(c, paint, bar); s.emis = (open ? .92 : 0.) * (1. - bar); if (vArt.w > 1.5) s.emis = (1. - bar) * 1.26; s.id = B + 10.; if (px.x < .06 && bar > .5) s.id = B + 11.;
+      s.col = mix(c, paint, bar); s.emis = (open ? .92 : 0.) * (1. - bar); if (vArt.w > 1.5) s.emis = (1. - bar) * 1.55; s.id = B + 10.; if (px.x < .06 && bar > .5) s.id = B + 11.;
     } else if (y < sill) { float n = max(1., floor(ww / 1.45 + .4)), pw = ww / n, xx = (fract(uw / pw) - .5) * pw; if (uw > 0. && uw < ww && abs(xx) < pw * .5 - .14 && y > .12 && y < sill - .1) { s.col = paint * 1.03; if (px.x < .06) s.id = B + 12.; } }
   }` });
 
@@ -271,8 +271,7 @@ const signInk = sheet => cityInk({
     if (vArt.x > .5 && vArt.w < -.5) { vec2 e = min(q, 1. - q) * vFit.xy; float r = abs(min(e.x, e.y) - .085), pxx = fwidth(e.x) + fwidth(e.y); orn = strip(r, .022, pxx * .7); }
     s.col = mix(mix(rgb(vPal.x), rgb(vPal.z), orn * (1. - ink_)), rgb(vPal.y), ink_); s.emis = mix(mix(vArt.z, vArt.y * .8, orn), vArt.y, ink_);
     if (vArt.w > .5) {                                                                           // years of weather, and the brick showing through
-      vec2 w = q * vFit.xy; float px = max(fwidth(w.x), fwidth(w.y)), old = fbm(w * .9 + vInst.x * 50.); if (old + .20 * h12(floor(w * 9.)) > .80) discard; float near = 1. - smoothstep(.03, .07, px);
-      float row = floor(w.y / .165), jx = w.x / .44 + .5 * mod(row, 2.), line = max(strip((fract(w.y / .165) - .5) * .165 - .0825 * sign(fract(w.y / .165) - .5), .012, px), strip((fract(jx) - .5) * .44 - .22 * sign(fract(jx) - .5), .014, px)); s.col *= 1. - .12 * line * near; s.col = mix(s.col, vec3(.86, .78, .80), .10); }
+      vec2 w = q * vFit.xy; float px = max(fwidth(w.x), fwidth(w.y)), near = 1. - smoothstep(.03, .07, px); float row = floor(w.y / .165), jx = w.x / .44 + .5 * mod(row, 2.), line = max(strip((fract(w.y / .165) - .5) * .165 - .0825 * sign(fract(w.y / .165) - .5), .012, px), strip((fract(jx) - .5) * .44 - .22 * sign(fract(jx) - .5), .014, px)); if (vArt.w < 1.5 && vnoise(w * .8 + vInst.x * 50.) + .35 * h12(vec2(floor(jx), row)) > 1.02) discard; s.col *= 1. - .12 * line * near; s.col = mix(s.col, vec3(.86, .78, .80), .10); }
     else s.emis = max(s.emis, 1.10 * step(.001, s.emis));
   }` });
 
@@ -301,7 +300,7 @@ export class Signs {
         if (h.corner) front(first, 4.6, h.a, sd * (6.5 + .35 + 2.3), 0, { ...trade(first), ...(cafe ? { awning: 1, cloth: I.coral, glow: 2 } : {}), door: -sd });
       }
       if (h.end === 'advert') {
-        const k = h.type === 'cafe' ? 0 : 1 + R.int(7), y = h.corner ? G0 + .55 : Math.max(h.after + .9, G0 + .6), room = h.high - y - .7, tall = Math.min(5.6, room), w = tall * AW / AH; if (tall > 2.6) { const inks = k ? R.pick([['#f6e3c4', I.ink, I.coral], ['#2f6f73', I.cream, I.gold], ['#dd6a52', I.cream, I.ink], ['#e9b84c', I.ink, I.brick], ['#4a5588', I.cream, I.rose]]) : [I.cream, I.brick, I.coral]; sign(rect(k * AW, AY, AW, AH, 3), w, tall, h.a - .03, sd * (6.5 + .55 + w / 2), y, 0, { inks, glow: k ? 0 : .5, back: k ? 0 : .5, brick: 1 }); }
+        const k = h.type === 'cafe' ? 0 : 1 + R.int(7), y = h.corner ? G0 + .55 : Math.max(h.after + .9, G0 + .6), room = h.high - y - .7, tall = Math.min(5.6, room), w = tall * AW / AH; if (tall > 2.6) { const inks = k ? R.pick([['#f6e3c4', I.ink, I.coral], ['#2f6f73', I.cream, I.gold], ['#dd6a52', I.cream, I.ink], ['#e9b84c', I.ink, I.brick], ['#4a5588', I.cream, I.rose]]) : [I.cream, I.brick, I.coral]; sign(rect(k * AW, AY, AW, AH, 3), w, tall, h.a - .03, sd * (6.5 + .55 + w / 2), y, 0, { inks, glow: k ? 0 : .5, back: k ? 0 : .5, brick: k ? 1 : 2 }); }
       }
       if (h.type === 'cinema') {
         const mid = h.s, film = R.chance(.5) ? [1, 2] : [4, 5], paper = '#fff4dc'; sign(EXTRA.tall.at, .84, 8.0, mid - .22, sd * (6.5 - 1.3), G0 + 1.25, 0, { plate: 3, inks: [h.pal[2], I.cream, I.gold], glow: 1.2, back: 0 });

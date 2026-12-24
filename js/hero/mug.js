@@ -110,7 +110,7 @@ const SURFACE = /* glsl */`
 // Steam: ribbons that remember where the mug was. uTrail holds its recent path, relative to where it is now.
 const STEAM_V = /* glsl */`uniform vec3 uTrail[8]; uniform float uPuff; out vec2 vS;
 vec3 path(float t, float k, vec3 o){ float f = t * 6.99; int i = int(f); vec3 lag = mix(uTrail[i], uTrail[i + 1], fract(f));
-  float w = sin(t * 7.5 - uTime * (3.1 + k * .5) + k * 2.1) * (.012 + .055 * t); return o + lag + vec3((k - 1.) * .052 + w, t * (.40 + .07 * sin(k * 9.)), .02 * sin(k * 5.)); }`;
+  float w = sin(t * 7.5 - uTime * (3.1 + k * .5) + k * 2.1) * (.012 + .055 * t); return o + lag + vec3((k - 1.) * .052 + w, t * (.40 + .07 * sin(k * 9.)) * (.25 + .75 * uPuff), .02 * sin(k * 5.)); }`;
 const STEAM_W = /* glsl */`
   float t = uv.y, k = limb; vec3 o = (M * vec4(0., ${glsl(FULL_Y + .02)}, 0., 1.)).xyz;
   vec3 a = path(t, k, o), b = path(min(t + .03, 1.), k, o), dir = b - a + vec3(0., 1e-4, 0.), out_ = normalize(cross(dir, cameraPosition - a));
@@ -246,7 +246,7 @@ export class Mug {
     const c = run.coffee, m = this.body.matrixWorld.elements, P = this.past, N = 48; if (!this.warm) { for (let i = 0; i < N; i++) { P[i * 3] = m[12]; P[i * 3 + 1] = m[13]; P[i * 3 + 2] = m[14]; } this.warm = true; }
     this.pastT += dt; while (this.pastT >= 1 / 60) { this.pastT -= 1 / 60; this.pastAt = (this.pastAt + 1) % N; const i = this.pastAt * 3; P[i] = m[12]; P[i + 1] = m[13]; P[i + 2] = m[14]; }
     const back = clamp(run.v / 20) * .42; for (let j = 0; j < 8; j++) { const t = j / 7, i = ((this.pastAt - Math.round(t * 26) + N) % N) * 3; this.trail[j].set(clamp((P[i] - m[12]) * .85, -.5, .5), clamp((P[i + 1] - m[13]) * .5, -.16, .16), (P[i + 2] - m[14]) * .85 + back * t * t); }
-    const lidded = run.lid > 0 ? .45 : 1; this.puff.value = damp(this.puff.value, c.level > .02 ? (.55 + .45 * c.level) * lidded * (1 - this.morph) : 0, 4, dt); this.steam.visible = this.puff.value > .02;
+    const lidded = run.lid > 0 ? .45 : 1; this.puff.value = damp(this.puff.value, c.level > .02 ? (.55 + .45 * c.level) * lidded * (1 - this.morph) * (run.started ? 1 : .42) : 0      /* at rest it would drift across a face */, 4, dt); this.steam.visible = this.puff.value > .02;
   }
 }
 const Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), QI = new THREE.Quaternion(), UP = new THREE.Vector3(), UP2 = new THREE.Vector3(), AX = new THREE.Vector3(), M1 = new THREE.Matrix4();

@@ -60,7 +60,8 @@ export class Sheet {
   constructor() {
     this.data = new Float32Array(COLS * ROWS * 4); this.free = []; this.dirty = true;
     for (let r = ROWS - 1; r > 0; r--) this.free.push(r);
-    for (let i = HEAD; i + 2 < COLS; i += 3) { const k = i * 4; this.data[k] = this.data[k + 5] = this.data[k + 10] = 1; }   // row 0 stays at rest, for things without joints
+    for (let i = HEAD; i + 2 < COLS; i += 3) { const k = i * 4; this.data[k] = this.data[k + 5] = this.data[k + 10] = 1; }   // row 0 stays at rest, for birds in flocks, which have no joints
+    this.data[5] = 1;                                     // and says so (vNum.y in folk-ink.js)
     this.texture = new THREE.DataTexture(this.data, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType);
     this.texture.magFilter = this.texture.minFilter = THREE.NearestFilter; this.texture.generateMipmaps = false; this.texture.needsUpdate = true;
   }

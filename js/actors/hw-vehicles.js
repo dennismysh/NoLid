@@ -70,11 +70,11 @@ export function taxi() {
     k.paint(C.cream).sign('cube', [.42, .13], { at: [0, .32, 2.095] }).sign('cube2', [.42, .13], { at: [0, .53, -2.08], rot: [0, Math.PI, 0] });
     k.paint('#fff6da', { emis: 1 }).rbox([.56, .155, .20], .05, { at: [0, 1.575, -.16] }).sign('taxi', [.46, .135], { at: [0, 1.578, -.055] }).sign('taxi', [.46, .135], { at: [0, 1.578, -.265], rot: [0, Math.PI, 0] });
     k.mirror(sd => {
-      lampAt(k, '#fff3cf', LAMP.HEAD, .150, [.475, .745, 1.87], .10); lampAt(k, '#ff6a5a', LAMP.TAIL, .095, [.485, .73, -1.965]); lampAt(k, '#ffb84a', LAMP.HAZARD, .052, [.57, .50, 1.965], .4); lampAt(k, '#ffb84a', LAMP.HAZARD, .058, [.55, .555, -1.995], -.2);
+      k.paint('#ece6f2').cyl(.172, .172, .18, { at: [.475, .745, 1.87], rot: [QUARTER, 0, 0], seg: 13, open: true }); lampAt(k, '#fff3cf', LAMP.HEAD, .160, [.475, .745, 1.945], .08); lampAt(k, '#ff6a5a', LAMP.TAIL, .095, [.485, .73, -1.965]); lampAt(k, '#ffb84a', LAMP.HAZARD, .052, [.57, .50, 1.965], .4); lampAt(k, '#ffb84a', LAMP.HAZARD, .058, [.55, .555, -1.995], -.2);
       k.paint(Y).ball([.055, .05, .04], { at: [.71, 1.07, .62], seg: 7, rings: 5 });
     });
   });
-  k.mirror(() => k.part({ move: MOVE.LID, at: [.475, .745, 1.87], v: [.85] }, () => k.paint('#f2ae22').ball([.168, .168, .10], { at: [.475, .745, 1.87], cut: .5, rot: [.42, .10, -.20], seg: 11, rings: 4 })));   // world-weary, until it sees you
+  k.mirror(() => k.part({ move: MOVE.LID, at: [.475, .745, 1.945], v: [.62] }, () => k.paint('#f2ae22').ball([.186, .186, .115], { at: [.475, .745, 1.945], cut: .5, rot: [.30, .08, -.22], seg: 11, rings: 4 })));   // world-weary, until it sees you
   wheels(k, {}, .31, .17, .63, [1.30, -1.30]); exhaust(k, -.38, .25, -2.04);
   return k;
 }

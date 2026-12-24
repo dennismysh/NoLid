@@ -31,7 +31,7 @@ export const LOOKS = {
 };
 
 // ---- who turns up where, and how many: walkers per metre of street (both sidewalks), standers per block
-export const WALKERS = { quiet: .10, market: .26, works: .14, rush: .27, parade: .06, zoo: .17 };
+export const WALKERS = { quiet: .13, market: .26, works: .14, rush: .27, parade: .06, zoo: .17 };
 export const STANDERS = {
   quiet:  { window: 1.4, reader: 1.2, cook: .4, dog: .8 },
   market: { window: 3.5, cook: 1.2, reader: .6, dog: .8 },

@@ -5,8 +5,10 @@ import { damp, clamp, lerp, smooth, noise1 } from './core/rng.js';
 const SHOTS = {
   //            position            look at              horizontal field (portrait) / vertical field (landscape)
   title: { p: [.55, 1.42, 3.05], t: [.08, 1.30, -1.2], h: 36, v: 40 },
-  chase: { p: [0, 2.95, 5.5],    t: [0, 1.75, -8],     h: 41, v: 50 },
+  chase: { p: [0, 2.85, 5.15],   t: [0, 1.95, -8],     h: 41, v: 50 },
   over:  { p: [.35, 1.62, 2.55], t: [.12, 1.12, -1],   h: 37, v: 40 },
+  // on an upright screen the receipt takes the lower two thirds, so the barista stands in the top of the picture
+  overTall: { p: [.30, 1.95, 3.25], t: [.05, .28, -1], h: 38, v: 40 },
 };
 export class Camera {
   constructor(engine) { this.e = engine; this.shot = 'title'; this.k = 1; this.from = null; this.p = new THREE.Vector3(...SHOTS.title.p); this.t = new THREE.Vector3(...SHOTS.title.t); this.f = 0; this.x = 0; this.shake = 0; this.dip = 0; this.roll = 0; this.calm = false; this.T = 1.5; this._P = new THREE.Vector3(); this._T = new THREE.Vector3(); }
@@ -16,7 +18,7 @@ export class Camera {
   bob(a) { this.dip += a; }
   field(s) { const a = this.e.camera.aspect; if (a >= 1.15) return s.v; const need = 2 * Math.atan(Math.tan(s.h / 2 * Math.PI / 180) / a) * 180 / Math.PI; return clamp(need, s.v, 82); }
   update(run, dt) {
-    const S = SHOTS[this.shot], c = this.e.camera; this.k = Math.min(1, this.k + dt / this.T); const k = smooth(0, 1, this.k);
+    const S = this.shot === 'over' && this.e.portrait ? SHOTS.overTall : SHOTS[this.shot], c = this.e.camera; this.k = Math.min(1, this.k + dt / this.T); const k = smooth(0, 1, this.k);
     const heat = run.chaos.heat, chase = this.shot === 'chase', calm = this.calm ? .25 : 1;
     this.x = damp(this.x, chase ? run.x * .72 : run.x, 7, dt); this.dip = damp(this.dip, 0, 9, dt); this.shake = damp(this.shake, 0, 5, dt);
     const fast = chase ? smooth(9, 20, run.v) : 0, P = this._P.set(S.p[0], S.p[1], S.p[2]), T = this._T.set(S.t[0], S.t[1], S.t[2]); P.x += this.x; T.x += this.x * (chase ? .92 : 1);
