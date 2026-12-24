@@ -100,12 +100,19 @@ class Game {
     const mode = r.started && !(r.over && r.overT > .25) ? 'chase' : r.over ? 'over' : 'title'; this.barista.update(r, sdt, mode); this.mug.update(r, sdt); this.camera.update(r, sdt); this.audio.update(r, dt); this.ui.update(r, dt, this.state);
   }
   draw() { this.engine.render(); }
+  /** Keep it smooth: trade sharpness for frame rate, a step at a time, only while playing. A step that does not help (a phone
+   *  in low-power mode runs at 30 whatever we draw) is taken back, and that is the end of it. Returns true after a change. */
+  adapt(ms, waited) {
+    const e = this.engine, A = this.quality ||= { before: 0, from: 0, settled: false }; if (A.settled || waited < 2.5) return false;
+    if (A.from && ms > A.before * .93) { e.quality = A.from; A.settled = true; e.resize(); return true; }
+    A.from = 0; if (ms < 21.5 || e.quality <= .9) return false;
+    A.before = ms; A.from = e.quality; e.quality = Math.max(.9, e.quality * .8); e.resize(); return true;
+  }
   loop() {
     let last = performance.now(), avg = 16.7, since = 0; const f = () => {
       requestAnimationFrame(f); const now = performance.now(), raw = Math.max(0, now - last); last = now; const dt = Math.min(raw, 50) / 1000;   // own clock: some hosts call back without a time
       if (this.state !== 'paused' || this.dirty) { this.tick(dt); this.draw(); }
-      // keep it smooth: trade sharpness for frame rate, slowly, and only while playing
-      if (raw < 200) avg += (raw - avg) * .04; since += dt; if (this.state === 'play' && since > 2.5 && !Q.has('q')) { const q = this.engine.quality; if (avg > 21.5 && q > .9) { this.engine.quality = Math.max(.9, q * .84); this.engine.resize(); since = 0; avg = 17; } }
+      if (raw < 1000) avg += (Math.min(raw, 120) - avg) * .04; since += dt; if (this.state === 'play' && !Q.has('q')) this.adapt(avg, since) && (since = 0);
     }; requestAnimationFrame(f);
   }
 }
