@@ -18,7 +18,7 @@ const FACES = { C: ['sign-caprasimo', 'Georgia, serif', 'bold'], G: ['sign-leagu
 // ---- who trades here ----------------------------------------------------------------------------------------
 const I = { cream: '#fff3dc', coral: '#dd5f4b', brick: '#a8443f', teal: '#2f7f7a', deep: '#255d66', navy: '#39477c', plum: '#6d4a7c', gold: '#f2b134', mustard: '#c98a2c', rose: '#e59aab', mint: '#a9d6c2', sky: '#8fc3dc', forest: '#4c7351', brown: '#7a4c3e', ink: '#33264a', stone: '#8a8ba6' };
 // name · small print · face · picture · word on the hanging sign (tall: letters one above the other) · board, letters, ornament · what is in the window
-const G = { BOOKS: 0, BOTTLES: 1, ROUND: 2, CLOTHES: 3, BOXES: 4, DISCS: 5, WASHERS: 6, PLANTS: 7, TABLES: 8, HATS: 9, SHUT: 10 };
+const G = { BOOKS: 0, BOTTLES: 1, ROUND: 2, CLOTHES: 3, BOXES: 4, DISCS: 5, WASHERS: 6, PLANTS: 7, TABLES: 8, HATS: 9, SHUT: 10, MIXED: 11, NOTHING: 12 };
 export const SHOPS = [
   ['No Lid', 'coffee, as it comes', 'C', 'cup', 'No Lid', 'coral cream gold', G.TABLES],
   ['Lids', 'closed until further notice', 'C', 'lid', 'Lids', 'stone cream mint', G.SHUT],
@@ -36,15 +36,15 @@ export const SHOPS = [
   ['Poincaré Records', 'it all comes round again', 'L', null, 'RECORDS', 'coral cream ink', G.DISCS],
   ['Lorenz Fans', 'small flaps, large results', 'G', 'butterfly', 'FANS', 'mint ink coral', G.DISCS],
   ['Banach & Tarski', 'two for one', 'C', 'twoballs', '2 for 1', 'forest cream coral', G.ROUND],
-  ['Bayes Prior Goods', 'second hand, opinions revised', 'S', 'curves', 'Prior Goods', 'plum cream gold', G.BOXES],
+  ['Bayes Prior Goods', 'second hand, opinions revised', 'S', 'curves', 'Prior Goods', 'plum cream gold', G.MIXED],
   ['Gödel Repairs', 'incomplete', 'G', 'spanner', 'REPAIRS', 'coral cream ink', G.DISCS],
   ['Torus Donuts', 'see also: mugs', 'C', 'donut', 'Torus', 'rose ink brown', G.ROUND],
-  ['Penrose Floors', 'no two rooms repeat', 'G', 'kites', 'FLOORS', 'deep cream gold', G.BOXES],
+  ['Penrose Floors', 'no two rooms repeat', 'G', 'kites', 'FLOORS', 'deep cream gold', G.MIXED],
   ['Abel Commuters', 'there and back, either order', 'G', 'swap', 'COMMUTERS', 'navy cream coral', G.BOOKS],
   ['Nash Diner', 'nobody gains by leaving', 'L', null, 'DINER', 'coral cream gold', G.TABLES],
   ['Zeno Deliveries', 'nearly there', 'S', 'halves', 'Zeno', 'gold ink coral', G.BOXES],
   ['Four Colour Maps', 'a fifth was never needed', 'L', 'map', 'Maps', 'teal cream gold', G.BOOKS],
-  ['Collatz Stairlifts', 'up, down, eventually home', 'G', 'stairs', 'STAIRLIFTS', 'plum cream mint', G.BOXES],
+  ['Collatz Stairlifts', 'up, down, eventually home', 'G', 'stairs', 'STAIRLIFTS', 'plum cream mint', G.MIXED],
   ['Dedekind Cuts', 'cheese without holes', 'C', 'cheese', 'Cheese', 'brick cream gold', G.ROUND],
   ['Fibonacci Rabbits', 'sold in pairs', 'S', 'rabbit', 'Rabbits', 'mint ink cream', G.PLANTS],
   ['Venn & Venn, Opticians', 'for what we have in common', 'G', 'venn', 'OPTICIANS', 'teal cream sky', G.DISCS],
@@ -54,19 +54,19 @@ export const SHOPS = [
   ['Feigenbaum Cutlery', 'mostly forks', 'L', 'forks', 'Cutlery', 'plum cream sky', G.BOTTLES],
   ['Lévy Flights', 'mostly short hops', 'S', 'hops', 'Flights', 'sky ink coral', G.BOOKS],
   ['Sierpinski Gaskets', 'mostly holes', 'G', 'gasket', 'GASKETS', 'mustard cream ink', G.DISCS],
-  ['Weierstrass Sandpaper', 'rough at every scale', 'G', 'rough', 'SANDPAPER', 'brown cream gold', G.BOXES],
+  ['Weierstrass Sandpaper', 'rough at every scale', 'G', 'rough', 'SANDPAPER', 'brown cream gold', G.MIXED],
   ['Ramsey Parties', 'six guests minimum', 'C', 'six', 'Parties', 'rose ink coral', G.ROUND],
   ['Pascal Umbrellas', 'just in case', 'L', 'umbrella', 'Umbrellas', 'navy cream coral', G.HATS],
-  ['Period Three Antiques', 'implies chaos', 'L', 'three', 'Antiques', 'brick cream gold', G.BOXES],
-  ['The Null Hypothesis', 'gifts, nothing special', 'S', 'empty', 'Null', 'mint ink teal', G.BOXES],
-  ['Boltzmann Heating', 'lukewarm in the end', 'G', 'flame', 'HEATING', 'coral cream gold', G.BOXES],
+  ['Period Three Antiques', 'implies chaos', 'L', 'three', 'Antiques', 'brick cream gold', G.MIXED],
+  ['The Null Hypothesis', 'gifts, nothing special', 'S', 'empty', 'Null', 'mint ink teal', G.NOTHING],
+  ['Boltzmann Heating', 'lukewarm in the end', 'G', 'flame', 'HEATING', 'coral cream gold', G.MIXED],
   ['Buffon Needles', 'dropped daily', 'S', 'needles', 'Needles', 'rose ink brick', G.CLOTHES],
   ['Occam Barbers', 'nothing extra', 'G', null, 'BARBER', 'navy cream coral', G.BOTTLES],
   ['Archimedes Baths', 'mind the level', 'C', 'bath', 'Baths', 'teal cream sky', G.BOTTLES],
   ['Riemann Sums', 'accountants, near enough in the limit', 'G', 'bars', 'SUMS', 'forest cream gold', G.BOOKS],
   ['Ergodic Tours', 'everywhere, eventually', 'S', 'globe', 'Tours', 'coral cream sky', G.BOOKS],
   ['Gauss Hats', 'normal sizes', 'L', 'gauss', 'Hats', 'plum cream gold', G.HATS],
-  ['Monty Doors', 'would you like to change your mind?', 'C', 'doors', 'Doors', 'gold ink coral', G.BOXES],
+  ['Monty Doors', 'would you like to change your mind?', 'C', 'doors', 'Doors', 'gold ink coral', G.MIXED],
   ['Spill & Sons Carpets', 'we have seen worse', 'S', 'spill', 'Carpets', 'brick cream brown', G.CLOTHES],
   ['Low Discrepancy Seeds', 'evenly scattered', 'G', 'seeds', 'SEEDS', 'forest cream gold', G.PLANTS],
   ['Brouwer Tea Room', 'stir all you like', 'L', 'pot', 'Tea', 'mint ink teal', G.TABLES],
@@ -136,7 +136,7 @@ const PICS = (() => {
 
 class Sheet {
   constructor(anisotropy = 4) {
-    this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H; this.ctx = this.canvas.getContext('2d', { alpha: false });
+    this.canvas = document.createElement('canvas'); this.canvas.width = W; this.canvas.height = H; this.ctx = this.canvas.getContext('2d', { alpha: false }); this.ctx.roundRect ||= function (x, y, w, h) { this.rect(x, y, w, h); };
     this.texture = new THREE.CanvasTexture(this.canvas); this.texture.flipY = false; this.texture.anisotropy = anisotropy; this.texture.generateMipmaps = true; this.texture.minFilter = THREE.LinearMipmapLinearFilter; this.draw();
     if (typeof FontFace !== 'undefined') Promise.all(Object.values(FACES).map(([name]) => new FontFace(name, `url(${new URL(`../../fonts/${name}.woff2`, import.meta.url)})`).load().then(f => document.fonts.add(f)))).then(() => { this.draw(); this.texture.needsUpdate = true; }).catch(() => {});   // without them the fallback faces stay
   }
@@ -198,12 +198,14 @@ const GOODS = /* glsl */`
 // What stands on the shelves. q: metres along and up from the display floor. Colour, and how much of the pixel it covers.
 vec4 goods(vec2 q, int kind, float seed, vec2 px){
   float rowH = kind == ${G.CLOTHES} || kind == ${G.TABLES} ? 9. : kind == ${G.WASHERS} ? .9 : .66, w = kind == ${G.BOOKS} ? .085 : kind == ${G.BOTTLES} ? .24 : kind == ${G.WASHERS} ? .8 : kind == ${G.CLOTHES} ? .46 : kind == ${G.TABLES} ? 1.5 : .46;
+  if (kind == ${G.NOTHING}) return vec4(0.);
   float row = floor(q.y / rowH), y = q.y - row * rowH, c = floor(q.x / w), x = (fract(q.x / w) - .5) * w, k = h12(vec2(c, row) + seed * 57.), k2 = fract(k * 17.3), d = 1.; vec3 col = swatch(k2 > .5 ? 15. : 2., k * 5.7);
+  if (kind == ${G.MIXED}) { int m = int(fract(k * 23.7) * 5.); kind = m == 0 ? ${G.BOTTLES} : m == 1 ? ${G.ROUND} : m == 2 ? ${G.DISCS} : m == 3 ? ${G.HATS} : ${G.BOXES}; }
   if (kind == ${G.BOOKS}) d = max(abs(x) - .038, abs(y - .20 - .05 * k) - .17 - .06 * k) + step(.93, k2);
   else if (kind == ${G.BOTTLES}) { d = min(max(abs(x) - .075, abs(y - .16) - .13), max(abs(x) - .028, abs(y - .33) - .09)); if (y > .10 && y < .20 && abs(x) < .07) col = vec3(1., .95, .84); }
   else if (kind == ${G.ROUND}) { d = length(vec2(x, y - .20)) - .15; if (k2 > .5) d = max(d, .05 - length(vec2(x, y - .20))); }
   else if (kind == ${G.CLOTHES}) { float t = 1.78 - q.y; d = max(abs(x) - .09 - .10 * clamp(t * .8, 0., 1.) - .05 * step(abs(t - .16), .12), abs(t - .50) - .46 - .10 * k); }
-  else if (kind == ${G.BOXES}) d = max(abs(x) - .12 - .08 * k, abs(y - .15 - .08 * k2) - .13 - .08 * k2);
+  else if (kind == ${G.BOXES}) { d = max(abs(x) - .12 - .08 * k, abs(y - .15 - .08 * k2) - .13 - .08 * k2); if (abs(x) < .022) col = vec3(1., .95, .84); }
   else if (kind == ${G.DISCS}) { float r = length(vec2(x, y - .24)); d = r - .18; if (r < .05) col = vec3(1., .95, .84); else if (k2 > .55) col = mix(vec3(.25, .2, .34), vec3(1., .96, .88), step(.5, k)); }
   else if (kind == ${G.WASHERS}) { d = max(abs(x) - .36, abs(y - .42) - .42); float r = length(vec2(x, y - .42)); col = vec3(.96, .95, .93); if (r < .27) col = vec3(.55, .60, .72); if (r < .20) { float a = atan(x, y - .42) + uTime * (2. + k); col = mix(vec3(.45, .62, .78), swatch(15., k * 3.), step(.25, sin(a * 2. + r * 9.))); } }
   else if (kind == ${G.PLANTS}) { d = max(abs(x) - .10 + (y < .2 ? (.2 - y) * .2 : 9.), -y); float leaf = length(vec2(x * 1.1, y - .38)) - .17 - .05 * sin(atan(x, y - .38) * 7. + k * 6.); if (y < .2) col = vec3(.85, .48, .36); else col = swatch(12., k * 3.); d = min(d, leaf); }
@@ -233,21 +235,21 @@ const frontInk = sheet => cityInk({
     float side = vArt.x, e = .26, ud = side < 0. ? u - e : W - e - u, night = smoothstep(.12, .7, uNight); int kind = int(vArt.y + .5); bool open = vArt.w > .5; s.id = B + 2.;
     s.col = paint * .9; float dw = 1.08; bool door = ud < dw;
     float uw = side < 0. ? u - e - dw - .1 : u - e, ww = W - 2. * e - dw - .1, sill = .46, head = top - .10;
-    vec3 warm = mix(vec3(.64, .47, .47), lamplight(vInst.x * 3.) * 1.02, open ? .30 + .62 * max(night, vArt.w > 1.5 ? .9 : 0.) : 0.);
+    vec3 warm = mix(vec3(.64, .47, .47), lamplight(vInst.x * 3.) * 1.02, open ? .30 + .62 * max(night, vArt.w > 1.5 ? .9 : 0.) : 0.); warm *= mix(1., .80, night);
     if (kind == ${G.SHUT}) {                                                                    // shutters down, and a note
       float slat = strip(fract(y / .15) * .15 - .075, .018, px.y) * (1. - smoothstep(.05, .1, px.y)); s.col = vec3(.66, .65, .74) * (1. - .16 * slat); if (y < .1) s.col *= .8;
       vec2 n = vec2(vLocal.x - .3, y - 1.55); if (max(abs(n.x) - .34, abs(n.y) - .24) < 0.) { s.col = ivory; s.id = B + 5.; if (abs(fract(n.y / .11) - .5) < .16 && abs(n.x) < .24 && px.x < .06) s.col = vec3(.45, .38, .5); }
     } else if (door) {
-      float dx = ud - dw * .5; s.col = paint * .72; s.id = B + 4.; if (abs(dx) < dw * .5 - .10 && y < 2.32) { s.col = mix(paint, ivory, .12); s.id = B + 6.; if (abs(dx) < dw * .5 - .24 && y > .95 && y < 2.15) { s.col = warm; s.emis = open ? .85 : 0.; s.id = B + 7.; vec2 n = vec2(dx, y - 1.72); if (max(abs(n.x) - .17, abs(n.y) - .09) < 0.) { s.col = ivory; s.emis = .3; s.id = B + 8.; } } if (length(vec2(dx - .36, y - 1.05)) < .04) s.col = vec3(.95, .76, .35); }
-      if (y > 2.46 && y < head && abs(dx) < dw * .5 - .10) { s.col = warm; s.emis = open ? .85 : 0.; s.id = B + 9.; }
+      float dx = ud - dw * .5; s.col = paint * .72; s.id = B + 4.; if (abs(dx) < dw * .5 - .10 && y < 2.32) { s.col = mix(paint, ivory, .12); s.id = B + 6.; if (abs(dx) < dw * .5 - .24 && y > .95 && y < 2.15) { s.col = warm; s.emis = open ? .6 : 0.; s.id = B + 7.; vec2 n = vec2(dx, y - 1.72); if (max(abs(n.x) - .17, abs(n.y) - .09) < 0.) { s.col = ivory; s.emis = .3; s.id = B + 8.; } } if (length(vec2(dx - .36, y - 1.05)) < .04) s.col = vec3(.95, .76, .35); }
+      if (y > 2.46 && y < head && abs(dx) < dw * .5 - .10) { s.col = warm; s.emis = open ? .6 : 0.; s.id = B + 9.; }
     } else if (uw > 0. && uw < ww && y > sill && y < head) {
       float n = max(1., floor(ww / 1.45 + .4)), pw = ww / n, xx = (fract(uw / pw) - .5) * pw, bar = max(strip(pw * .5 - abs(xx), .035, px.x), max(strip(y - head + .52, .03, px.y), max(1. - smoothstep(0., 1., (y - sill) / .07), smoothstep(0., 1., (y - head + .06) / .05))));
       vec2 q = vec2(uw, y - sill - .12); float near = 1. - smoothstep(.10, .20, px.x); vec3 back = warm * mix(.86, 1.06, smoothstep(0., 2.2, q.y)); vec4 g = goods(q, kind, vInst.x, px);
       float shelf = kind == ${G.CLOTHES} || kind == ${G.TABLES} || kind == ${G.WASHERS} ? 0. : strip(q.y - floor(q.y / .66 + .5) * .66 + .02, .022, px.y); back = mix(back, back * .70, shelf);
-      vec3 c = mix(back, mix(g.rgb * mix(.80, 1., night), back, .12), g.a * near * step(q.y, head - sill - .62)); if (near < 1. ) c = mix(c, mix(back, swatch(15., floor(uw / .9) * .37 + vInst.x), .22 * step(q.y, 1.2)), 1. - near);
+      vec3 c = mix(back, mix(g.rgb * mix(.80, .72, night), back, .12), g.a * near * step(q.y, head - sill - .62)); if (near < 1. ) c = mix(c, mix(back, swatch(15., floor(uw / .9) * .37 + vInst.x), .22 * step(q.y, 1.2)), 1. - near);
       vec3 sky = raw(mirrored(s.n, V, vec2(0.)), s.n); float glint = step(abs(fract((uw + q.y * .62) / 2.7 + vInst.x) - .5), .055) + step(abs(fract((uw + q.y * .62) / 2.7 + vInst.x) - .62), .02); c = mix(c, sky, (.16 + .22 * glint) * (1. - night) * (vArt.w > 1.5 ? .5 : 1.));
       if (bits > .5 && y > top - .75) c *= .80;                                                  // the awning's shade
-      s.col = mix(c, paint, bar); s.emis = (open ? .92 : 0.) * (1. - bar); if (vArt.w > 1.5) s.emis = (1. - bar) * 1.55; s.id = B + 10.; if (px.x < .06 && bar > .5) s.id = B + 11.;
+      s.col = mix(c, paint, bar); s.emis = (open ? .62 - .30 * g.a * near * step(q.y, head - sill - .62) : 0.) * (1. - bar); if (vArt.w > 1.5) s.emis = (1. - bar) * 1.55; s.id = B + 10.; if (px.x < .06 && bar > .5) s.id = B + 11.;
     } else if (y < sill) { float n = max(1., floor(ww / 1.45 + .4)), pw = ww / n, xx = (fract(uw / pw) - .5) * pw; if (uw > 0. && uw < ww && abs(xx) < pw * .5 - .14 && y > .12 && y < sill - .1) { s.col = paint * 1.03; if (px.x < .06) s.id = B + 12.; } }
   }` });
 
@@ -296,7 +298,7 @@ export class Signs {
           front(shop, w - .08, s, sd * 6.5, h.ry, { ...trade(shop), ...(cafe ? { awning: 1, cloth: I.coral, glow: 2, door: i ? 1 : -1 } : {}) });
           if (!cafe && (i === 0 || R.chance(.75))) blade(shop, h.a + .5 + w * i + R.range(0, .8), R.range(0, .35));
         }
-        if (cafe) { blade(SHOPS[0], h.a + 1.2); blade(SHOPS[0], h.b - 1.0, .1); }
+        if (cafe) { blade(SHOPS[0], h.a + 1.2); blade(SHOPS[0], h.a + 7.4, .1); }      // the second one clear of Lids, next door
         if (h.corner) front(first, 4.6, h.a, sd * (6.5 + .35 + 2.3), 0, { ...trade(first), ...(cafe ? { awning: 1, cloth: I.coral, glow: 2 } : {}), door: -sd });
       }
       if (h.end === 'advert') {

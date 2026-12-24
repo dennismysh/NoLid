@@ -9,8 +9,11 @@ import { masonryInk, modernInk, showInk } from '../js/world/buildings/facade.js'
 await Stage(async st => {
   const q = st.params, type = q.get('type') || 'brownstone', mat = { modern: modernInk, show: showInk }[INK[type]]?.() || masonryInk();
   const stock = new Stock(model(type), mat, 8); st.scene.add(stock.mesh); window.stock = stock;
-  const R = new Rng(+(q.get('seed') || 3)), T = TYPES[type]; let s = 0; const side = q.get('side') === 'l' ? -1 : 1; stock.begin(0);
-  for (let i = 0; i < 3; i++) { const w = R.range(...T.w), n = T.n[0] + R.int(T.n[1] - T.n[0] + 1); stock.put(house(R, { type, w, n, side, s: s + w / 2, seed: R.next(), phase: R.next(), corner: i === 0 })); s += w; } stock.end();
+  const R = new Rng(+(q.get('seed') || 3)), T = TYPES[type]; let s = 0; const copies = [], side = q.get('side') === 'l' ? -1 : 1; stock.begin(0);
+  for (let i = 0; i < 3; i++) { const w = R.range(...T.w), n = T.n[0] + R.int(T.n[1] - T.n[0] + 1); stock.put(copies[i] = house(R, { type, w, n, side, s: s + w / 2, seed: R.next(), phase: R.next(), corner: i === 0 })); s += w; } stock.end();
+  if (q.get('wear')) {                                          // ?wear=odd|scaffold|flags|lanterns puts the dressing on them
+    const { Dress } = await import('../js/world/buildings/dress.js'), d = new Dress(); d.list.forEach(k => st.scene.add(k.mesh)); d.begin(0); let i = 0; for (const h of copies) for (const b of i++ % 2 ? [1, 8] : [2, 4]) d.stocks[q.get('wear')].put({ ...h, y: 0, dat: [.2 + i * .3, 0, b, 0] }); d.end();
+  }
   const cam = (q.get('cam') || '-5,3,6,7,7,-6,50').split(',').map(Number); st.look([side * cam[0], cam[1], cam[2]], [side * cam[3], cam[4], cam[5]], cam[6]); console.log('model triangles', stock.mesh.geometry.index.count / 3);
 }, { hour: 'dawn' });
 </script>

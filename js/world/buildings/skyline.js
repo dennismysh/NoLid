@@ -9,7 +9,7 @@ import { ink } from '../../gfx/material.js';
 import { CITY, TOOLS } from './facade.js';
 
 const NEAR = .030, FAR = .30;                                    // radians from the middle where a silhouette is born, and where it is let go
-const LAYERS = [{ r: 300, haze: .80, metres: 2700, n: 11 }, { r: 370, haze: .87, metres: 4300, n: 15 }, { r: 450, haze: .93, metres: 7000, n: 21 }];
+const LAYERS = [{ r: 300, haze: .70, metres: 2700, n: 11 }, { r: 370, haze: .79, metres: 4300, n: 15 }, { r: 450, haze: .87, metres: 7000, n: 21 }];
 
 export class Skyline {
   constructor() {

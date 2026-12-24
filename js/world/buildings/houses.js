@@ -11,7 +11,7 @@ const P = PART, D = DEPTH;
 function cornice(k, { y = TOP, out = .7, high = .55, crown = .24, dy = 0, teeth = 0 } = {}) {
   k.pin([-.5, .5], y).as(P.CORNICE).paint('#fff').box([.12, high, .44], { at: [0, dy - high / 2, -.08], skip: 'nz' });
   k.as(P.TRIM).box([.3 + out * .3, crown, 5 + out], { at: [0, dy + crown / 2, out - (5 + out) / 2], skip: 'nz' });
-  if (teeth) { k.iron().paint('#e9dfe0'); for (let i = 0; i < teeth; i++) for (const sx of [-1, 1]) k.pin(bay(i), y).box([.17, high * .8, out * .62], { at: [sx * .55, dy - high * .4, out * .31 + .1], skip: 'nz py' }); k.iron(false).paint('#fff'); }
+  if (teeth) { k.iron(true, .5).paint('#e9dfe0'); for (let i = 0; i < teeth; i++) for (const sx of [-1, 1]) k.pin(bay(i), y).box([.17, high * .8, out * .62], { at: [sx * .55, dy - high * .4, out * .31 + .1], skip: 'nz py' }); k.iron(false).paint('#fff'); }
 }
 function chimney(k, x, z, { h = 1.5, d = 1.3, pots = 3, y = TOP, dx = .3 } = {}) {
   const at = x < 0 ? dx : -dx; k.pin(x, y).as(P.WALL).paint('#e6d6d8').box([.55, h, d], { at: [at, h / 2, z], skip: 'ny' }).as(P.TRIM).paint('#f4e6e0').box([.68, .16, d + .14], { at: [at, h, z] }).as(P.PLAIN).paint('#d9805f');
@@ -43,7 +43,7 @@ function brownstone(k) {
   k.paint('#fff').body(); cornice(k, { out: .85, high: .7, crown: .26, teeth: 3 });
   k.pin(bay(0), GROUND).as(P.TRIM).paint('#efe0dc'); for (let i = 0; i < 6; i++) k.box([1.5, .24, 1.55 - .25 * i], { at: [0, .12 + .24 * i, (1.55 - .25 * i) / 2], skip: 'ny nz' });
   for (const sx of [-1, 1]) k.as(P.WALL).paint('#f0e2e0').box([.2, 1.15, .24], { at: [sx * .84, .57, 1.52], skip: 'ny' }).box([.17, .2, 2.1], { at: [sx * .84, 1.62, .76], rot: [.77, 0, 0] }).box([.17, 1.0, 1.0], { at: [sx * .84, .5, .55], skip: 'ny nz' }).as(P.TRIM).paint('#fff').ball(.15, { at: [sx * .84, 1.28, 1.52], seg: 7 });
-  k.pin(bay(0), SHOPS).as(P.TRIM).box([1.62, 3.0, .3], { at: [0, 1.5, 0], skip: 'ny nz' }).as(P.ACCENT).box([1.06, 2.2, .06], { at: [0, 1.12, .17], skip: 'ny nz' }).as(P.PLAIN).paint('#ffdf9a', { emis: .9 }).box([1.06, .46, .05], { at: [0, 2.52, .17], skip: 'ny nz' });
+  k.pin(bay(0), SHOPS).as(P.TRIM).box([1.62, 3.0, .3], { at: [0, 1.5, 0], skip: 'ny nz' }).as(P.ACCENT).box([1.06, 2.2, .06], { at: [0, 1.12, .17], skip: 'ny nz' }).as(P.PLAIN).paint('#f0b765', { emis: .6 }).box([1.06, .46, .05], { at: [0, 2.52, .17], skip: 'ny nz' });
   k.paint('#fff').as(P.TRIM).box([1.95, .2, .75], { at: [0, 3.05, .3], skip: 'nz' }).slab([[-1, 0], [1, 0], [0, .5]], .5, { at: [0, 3.15, .3] });
   // the bay: two slanted sides, one of which looks at whoever comes down the street
   k.only(1).as(P.PANEL).pin(.17, [SHOPS, above(-1)]).prism([[-1.5, 0], [-.85, .85], [.85, .85], [1.5, 0]], -1.3, .001, { panel: true, open: [3], bare: true });
@@ -58,13 +58,14 @@ function loft(k) {
   for (let i = 0; i < 7; i++) k.pin([-.5, .5], storey(i)).box([.02, .2, .34], { at: [0, .02, .1], skip: 'nz' });
   k.iron();
   for (let i = 1; i < 7; i++) {
-    const zig = i % 2 ? 1 : -1; k.only(1, i).pin(-.1, storey(i)).as(P.ACCENT).paint('#b8a8b8').box([3.5, .08, 1.05], { at: [0, .3, .62] });
+    const zig = i % 2 ? 1 : -1; k.only(1, i).pin(-.1, storey(i)).as(P.ACCENT).paint('#b8a8b8').iron(true, .2).box([3.5, .08, 1.05], { at: [0, .3, .62] }).iron();
     for (const y of [.82, 1.28]) k.box([3.5, .035, .035], { at: [0, y, 1.13], one: true });
     for (const sx of [-1, 1]) k.box([.035, .035, 1.0], { at: [sx * 1.73, 1.28, .64], one: true }).box([.04, 1.0, .04], { at: [sx * 1.73, .8, 1.13], one: true });
     k.box([.04, 1.0, .04], { at: [0, .8, 1.13], one: true });
+    k.iron(true, .2);
     // the stair starts under one end of this landing and ends on the other end of the one below
     k.pin(-.1, [storey(i - 1), storey(i)]).add([[-1.3, -1], [1.3, 1]].flatMap(([x, e]) => [.55, .98].map(z => ({ p: [x * zig, .3 * (e < 0 ? 0 : 1) + (e < 0 ? -.0001 : 0), z], n: [0, .7, .7], fit: [-.1, e < 0 ? storey(i - 1) : storey(i)] }))), zig > 0 ? [0, 1, 3, 0, 3, 2] : [0, 3, 1, 0, 2, 3], { one: true });
-    k.add([[-1.3, -1], [1.3, 1]].flatMap(([x, e]) => [-.2, .12].map(dy => ({ p: [x * zig, .3 + dy - (e < 0 ? .1 : 0), 1.0], n: [0, 0, 1], fit: [-.1, e < 0 ? storey(i - 1) : storey(i)] }))), zig > 0 ? [0, 2, 3, 0, 3, 1] : [0, 3, 2, 0, 1, 3], { one: true });
+    k.add([[-1.3, -1], [1.3, 1]].flatMap(([x, e]) => [-.2, .12].map(dy => ({ p: [x * zig, .3 + dy - (e < 0 ? .1 : 0), 1.0], n: [0, 0, 1], fit: [-.1, e < 0 ? storey(i - 1) : storey(i)] }))), zig > 0 ? [0, 2, 3, 0, 3, 1] : [0, 3, 2, 0, 1, 3], { one: true }); k.iron();
   }
   k.iron(false).only(2).paint('#fff'); tank(k, -.12, TOP, -4.5); k.only(0); aerial(k, .3, TOP, -2.5);
 }

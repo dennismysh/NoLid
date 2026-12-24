@@ -26,11 +26,11 @@ function flags(k) {
 }
 function lanterns(k) {
   const n = 5; for (let i = 0; i < n; i++) {
-    const f = (i + .5) / n - .5, y = .35 - .42 * Math.sin(Math.PI * (i + .5) / n), a = i / n - .5, b = (i + 1) / n - .5, ya = .62 - .42 * Math.sin(Math.PI * i / n), yb = .62 - .42 * Math.sin(Math.PI * (i + 1) / n);
+    const f = (i + .5) / n - .5, y = -.42 - .42 * Math.sin(Math.PI * (i + .5) / n), a = i / n - .5, b = (i + 1) / n - .5, ya = -.15 - .42 * Math.sin(Math.PI * i / n), yb = -.15 - .42 * Math.sin(Math.PI * (i + 1) / n);
     k.pin(f, SHOPS).as(LAMP).flex(.5, WAVE).lathe([[.05, -.24], [.2, -.14], [.25, 0], [.2, .14], [.05, .24]], { at: [0, y, 1.62], seg: 7 }).flex(0, 0);
     k.iron().as(P.IRON).pin(0, SHOPS).add([{ p: [0, ya, 1.62], n: [0, 0, 1], fit: [a, SHOPS] }, { p: [0, yb, 1.62], n: [0, 0, 1], fit: [b, SHOPS] }, { p: [0, yb + .035, 1.62], n: [0, 0, 1], fit: [b, SHOPS] }, { p: [0, ya + .035, 1.62], n: [0, 0, 1], fit: [a, SHOPS] }], [0, 1, 2, 0, 2, 3], { one: true }).iron(false);
   }
-  for (const s of [-1, 1]) k.iron().as(P.IRON).pin(s * .5, SHOPS).box([.05, .05, 1.65], { at: [-s * .04, .62, .82], one: true }).iron(false);
+  for (const s of [-1, 1]) k.iron().as(P.IRON).pin(s * .5, SHOPS).box([.05, .05, 1.65], { at: [-s * .04, -.15, .82], one: true }).iron(false);
 }
 /** Bit 1: a front door on the third floor. 2: a window the wrong way up. 3: a tree in a balcony. 4: a goose at home. */
 function odd(k) {
@@ -50,11 +50,11 @@ const dressInk = () => cityInk({
     bool front = abs(vNrm.x) > .5; float u = front ? vLocal.x : vLocal.z * 1.7, pu = front ? dl.x : dl.z * 1.7, fold = vnoise(vec2(u * 1.5 + .3 * sin(vLocal.y * .5), vInst.x * 90.)), bw = vFit.x * .25;
     s.col = mix(vec3(.42, .72, .64), vec3(.30, .60, .56), smoothstep(.35, .65, fold)); s.col = mix(s.col, vec3(.72, .88, .80), smoothstep(.70, .85, fold) * .6);
     float pole = front ? strip((fract(vLocal.x / bw + .5) - .5) * bw, .05, pu) : 0., board = strip((fract((vLocal.y - vFit.y + .12) / vFit.z + .5) - .5) * vFit.z, .06, dl.y); s.col *= 1. - .20 * max(pole, board);
-    s.col *= 1. - .06 * step(.5, fract(vLocal.y * 4.)) * (1. - smoothstep(.03, .08, dl.y)); s.id = B; }
+    s.col *= 1. - .06 * step(.5, fract(vLocal.y * 4.)) * (1. - smoothstep(.03, .08, dl.y)); s.col = mix(s.col, raw(s.col, s.n), .4); s.id = B; }
   else if (part == ${FLAG}) { float k = fract(vInst.x * 7. + vFid * .381), v = vUv.y, d = floor(k * 4.); vec3 a = swatch(15., k * 3.7), b = d < 1. ? vec3(1., .95, .86) : swatch(15., k * 3.7 + .23), m = a; s.id = B;
     if (d < 1.) m = v > .33 && v < .67 ? b : a; else if (d < 2.) m = vUv.x > .5 ? b : a; else if (d < 3.) m = length((vUv - vec2(.5, .55)) * vec2(1.05, 1.75)) < .34 ? vec3(1., .95, .86) : a; else m = v > .5 ? b : a;
     if (v < .10 && abs(fract(vUv.x * 2.) - .5) < .5 * (1. - v / .10) * .6) discard; if (any(greaterThan(abs(m - a), vec3(.01))) && dl.y < .06) s.id = B + 2.; s.col = m; s.emis = .06; }
-  else if (part == ${LAMP}) { float k = fract(vInst.x * 5. + vFid * .271); s.col = mix(swatch(15., floor(k * 3.) / 7. + .01 + .3 * step(.8, k)), vec3(1., .86, .62), .18); float rib = strip((fract(vLocal.y / .09) - .5) * .09, .012, dl.y); s.col *= 1. - .18 * rib; s.emis = .95; s.id = B; }
+  else if (part == ${LAMP}) { float k = fract(vInst.x * 5. + vFid * .271); s.col = mix(swatch(15., floor(k * 3.) / 7. + .01 + .3 * step(.8, k)), vec3(1., .86, .62), .18); float rib = strip((fract(vLocal.y / .09) - .5) * .09, .012, dl.y); s.col *= (1. - .18 * rib) * mix(1., .84, uNight); s.emis = .62; s.id = B; }
   else plainPart(s, part, dl, du, V);` });
 
 const MODELS = { scaffold: [scaffold, 5], flags: [flags, 44], lanterns: [lanterns, 44], odd: [odd, 20] };
@@ -66,7 +66,7 @@ export class Dress {
     const party = SWATCH[SLOT.PARTY]; for (const h of block.all) h.wears = [];
     const plain = h => !['cinema', 'hall', 'tower', 'cafe'].includes(h.type);
     if (scene === 'works') { const c = block.all.filter(h => plain(h) && !h.corner && h.high > 11 && h.high < 34 && h.type !== 'brownstone'); if (c.length) { const h = R.pick(c); wear(h, 'scaffold'); if (h.type === 'loft') h.dat[2] &= ~1; if (h.type === 'brownstone') h.dat[2] = 0; } }
-    if (scene === 'parade') for (const h of block.all) if (plain(h) && R.chance(.8)) wear(h, 'flags', 0, h.pal.with(0, pack(R.pick(party))));
+    if (scene === 'parade') for (const h of block.all) if (plain(h) && R.chance(.8)) wear(h, 'flags', 0, [pack(R.pick(party)), ...h.pal.slice(1)]);
     if (scene === 'market') for (const h of block.all) if (h.shops || h.type === 'hall') wear(h, 'lanterns');
     if (scene === 'zoo') { const c = block.all.filter(h => plain(h) && !['office'].includes(h.type) && h.fit[3] >= 3); [1, 4, 2, 8, 4, 1, 8, 2].forEach((bit, i) => { const h = c[(i * 3 + 1) % Math.max(1, c.length)]; if (h && !h.wears.length) wear(h, 'odd', bit); }); }
   }

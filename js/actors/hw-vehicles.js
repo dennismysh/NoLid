@@ -65,7 +65,7 @@ export function taxi() {
     }
     driver(k, T, .22, 1.225);
     k.paint(C.cream).print('grille', () => S.pane(k, 'end', 1, [-.27, .27], [.43, .635], { n: [6, 2], round: 3, lift: .016 }));   // teeth
-    k.paint(Y).print('1729', () => S.pane(k, 'end', -1, [.30, -.30], [.68, .875], { n: [4, 2], round: 99, lift: .012 }));
+    k.paint(Y).print('1729', () => S.pane(k, 'end', -1, [.30, -.30], [.68, .875], { n: [8, 3], round: 99, lift: .016 }));
     bumper(k, .32, 2.03, 1.28, .06); bumper(k, .32, -2.03, 1.28, .06); k.paint('#ece6f2').mirror(() => k.pill(.04, .12, { at: [.24, .36, 2.06], seg: 6, rings: 2 }));
     k.paint(C.cream).sign('cube', [.42, .13], { at: [0, .32, 2.095] }).sign('cube2', [.42, .13], { at: [0, .53, -2.08], rot: [0, Math.PI, 0] });
     k.paint('#fff6da', { emis: 1 }).rbox([.56, .155, .20], .05, { at: [0, 1.575, -.16] }).sign('taxi', [.46, .135], { at: [0, 1.578, -.055] }).sign('taxi', [.46, .135], { at: [0, 1.578, -.265], rot: [0, Math.PI, 0] });
@@ -122,7 +122,7 @@ export function bus() {
     }
     // front
     k.paint('#7f93b8', glass(1)); B.pane(k, 'end', 1, [[-.60, -.56], [.60, .56]], [1.34, 2.36], { n: [8, 3], round: 8, lift: .014 }); driver(k, B, .30, 1.74, .13);
-    for (const s of [1, -1]) k.paint(C.ink, { emis: .55 }).print('bus', () => B.pane(k, 'end', s, [-s * .50, s * .50], s > 0 ? [2.46, 2.73] : [2.42, 2.62], { n: [4, 1], round: 99, lift: .02 }));
+    for (const s of [1, -1]) k.paint(C.ink, { emis: .55 }).print('bus', () => B.pane(k, 'end', s, [-s * .47, s * .47], s > 0 ? [2.46, 2.72] : [2.42, 2.62], { n: [12, 2], round: 99, lift: .035 }));
     k.paint('#ece6f2').tube([[-.34, .98, 4.985], [0, .90, 5.0], [.34, .98, 4.985]], .026, { seg: 8, sides: 5 }); bumper(k, .46, 4.93, 1.28, .075); k.paint(C.cream).sign('plate', [.42, .13], { at: [0, .48, 5.01] });
     k.mirror(sd => {
       k.paint('#ece6f2').cyl(.155, .155, .05, { at: [.44, .78, 4.965], rot: [QUARTER, 0, 0], seg: 13 }); lampAt(k, '#fff3cf', LAMP.HEAD, .132, [.44, .78, 4.985]); lampAt(k, '#ffb84a', LAMP.HAZARD, .06, [.60, .64, 4.93], .4);
@@ -131,7 +131,7 @@ export function bus() {
     });
     // back
     k.paint('#7f93b8', glass(1)); B.pane(k, 'end', -1, [-.50, .50], [1.72, 2.32], { n: [6, 2], round: 6, lift: .014 }); figure(k, (u, v, o) => B.pane(k, 'end', -1, u, v, o), .20, 1.98, .115);
-    k.paint(C.cream).print('ad', () => B.pane(k, 'end', -1, [.48, -.48], [1.12, 1.62], { n: [3, 1], round: 99, lift: .016 })); k.paint('#fff', coat).print('grille', () => B.pane(k, 'end', -1, [-.40, .40], [.66, .96], { n: [3, 1], round: 9, lift: .016 }));
+    k.paint(C.cream).print('ad', () => B.pane(k, 'end', -1, [.48, -.48], [1.12, 1.62], { n: [10, 1], round: 99, lift: .026 })); k.paint('#fff', coat).print('grille', () => B.pane(k, 'end', -1, [-.40, .40], [.66, .96], { n: [3, 1], round: 9, lift: .016 }));
     bumper(k, .44, -4.93, 1.28, .07); k.paint(C.cream).sign('plate', [.42, .13], { at: [0, .45, -5.01], rot: [0, Math.PI, 0] }); k.paint(C.cream).rbox([.84, .16, 1.9], .07, { at: [0, 3.06, -2.2], seg: 1 });
   });
   wheels(k, coat, .45, .22, .60, [3.05, -2.95]); exhaust(k, -.42, .30, -4.98);

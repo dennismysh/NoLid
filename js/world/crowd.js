@@ -45,16 +45,21 @@ export class Crowd {
   }
   reset(run) {
     this.R = new Rng(hash32(run.seed + ':crowd')); this.look = new Rng(hash32(run.seed + ':clothes')); this.spare.push(...this.people); this.people.length = 0; this.solid.length = this.kerb.length = 0;
-    this.pulse.reset(run); this.customer.reset(run); this.animals.reset(run); this.next = Math.floor((run.s - BEHIND) / BLOCK); this.calls = 0; this._fill(run);
+    this.pulse.reset(run); this.customer.reset(run); this.animals.reset(run); this.next = Math.floor((run.s - BEHIND) / BLOCK); this.planned = null; this._fill(run, true);
   }
 
   // ---- filling the street, a block at a time ---------------------------------------------------------------------------
-  _fill(run) { while (this.next * BLOCK < run.s + AHEAD) this._block(this.next++, run); }
+  /** While running, one piece of work per frame: first ask the street where things stand, then send in the people. */
+  _fill(run, all) {
+    while (this.next * BLOCK < run.s + AHEAD) {
+      if (this.planned !== this.next) { this.planned = this.next; this._furniture(this.next, run.director.block(Math.max(0, this.next)), run); if (!all) return; }
+      this._block(this.next++, run); if (!all) return;
+    }
+  }
 
   _block(n, run) {
     const R = this.R, D = run.director, b = D.block(Math.max(0, n)), scene = WALKERS[b.scene] ? b.scene : 'quiet', heat = run.chaos.heat, s0 = n * BLOCK, who = WHO[scene];
     const busy = Math.exp(.55 * clamp(run.chaos.pink, -1, 1)), odd = heat > .6 && R.chance((heat - .55) * 1.6) ? R.pick(['back', 'balloon', 'yellow', 'still', 'stare', 'same', 'sky']) : null, twin = odd === 'same' ? this._twin(R.pick(who)) : null;
-    this._furniture(n, b, run);
 
     // people on their way somewhere, spread evenly but not regularly
     const m = Math.round(BLOCK * WALKERS[scene] * busy * (n < 3 ? 1.6 : 1)), u = R.next();                    // the first streets are full: that is where they still all keep step
@@ -92,8 +97,8 @@ export class Crowd {
     const R = this.R; for (const side of [-1, 1]) for (let q = 12.6 + R.range(0, 2); q < 61;) {
       const columns = 3 + R.int(3); for (let c = 0; c < columns; c++, q += .74) for (let row = 0; row < 3; row++) {
         if (R.chance(row === 2 ? .5 : .16)) continue; const small = row === 0 && R.chance(.34), x = side * (3.56 + row * .56 + R.range(-.08, .08)), p = this._stand(small ? 'child' : R.pick(WHO.parade), s0 + q + row * .3 + R.range(-.1, .1), x, -side * (HALF - .45) + R.range(-.2, .2), 'hang');
-        const k = R.next(); if (k < .58) this._give(p, HELD.FLAG, 'flag'); else if (k < .72) { this._give(p, 0, 'clap'); } else if (k < .84) { this._give(p, HELD.PHONE, 'film'); } else if (k < .92) this._give(p, 0, 'up'); p.cheer = true; p.notice = 24;
-        if (row === 2 && R.chance(.4)) { const c = this._stand('child', p.s, x, p.face, 'flag'); this._give(c, HELD.FLAG, 'flag'); c.sit = 1; c.lift = 1.02 * p.size; c.y0 = CURB_H + c.lift; c.osc = p.osc; c.cheer = true; this._give(p, 0, 'held'); }
+        const k = R.next(); if (k < .58) this._give(p, HELD.FLAG, 'flag'); else if (k < .72) { this._give(p, 0, 'clap'); } else if (k < .84) { this._give(p, HELD.PHONE, 'film'); } else if (k < .92) this._give(p, 0, 'up'); p.cheer = true; p.notice = 24; p.from = p.brave < .20 ? 999 : p.brave < .40 ? 56 : 28;
+        if (row === 2 && R.chance(.4)) { const c = this._stand('child', p.s, x, p.face, 'flag'); this._give(c, HELD.FLAG, 'flag'); c.sit = 1; c.lift = 1.02 * p.size; c.y0 = CURB_H + c.lift; c.osc = p.osc; c.cheer = true; c.from = p.from; this._give(p, 0, 'held'); }
       }
       q += R.range(2.8, 6);
     }
@@ -133,6 +138,7 @@ export class Crowd {
     for (let i = P.length - 1; i >= 0; i--) {
       const p = P[i]; if (p.s < run.s - BEHIND) { if (still && p.role === 'walk' && !p.lead) p.s = this.next * BLOCK - 1; else { p.gone = true; P[i] = P[P.length - 1]; P.pop(); this.spare.push(p); continue; } }
       else if (p.way > 0 && p.s > this.next * BLOCK + 3 && !p.lead) p.s = run.s - BEHIND + .5;              // while you stand still the street has to keep itself busy
+      if (p.cheer && p.s - run.s > p.from + 6) continue;                                                       // not on stage yet
       this._live(p, run, dt);
     }
     for (let i = this.solid.length - 1; i >= 0; i--) if (this.solid[i].s < run.s - 12) { this.solid[i] = this.solid[this.solid.length - 1]; this.solid.pop(); }
@@ -209,10 +215,11 @@ export class Crowd {
 
   _draw(run) {
     const P = this.people, co = this.company, cam = this.engine.camera, half = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, cx = cam.position.x, cz = cam.position.z; let full = true, sun = true; co.begin();
-    for (let i = 0; i < P.length && co.n < MAX_DRAWN; i++) {
+    const wet = U.uWet.value > .42, most = wet ? MAX_DRAWN * .74 : MAX_DRAWN, close = wet ? MAX_FULL - 6 : MAX_FULL;                  // umbrellas cost triangles too, and hide who is under them
+    for (let i = 0; i < P.length && co.n < most; i++) {
       const p = P[i], z = run.s - p.s, deep = cz - z; if (deep < .8) continue; if (z < -AHEAD) break; if (deep < 34 && Math.abs(p.x - cx) - 1.1 > deep * half) continue;
-      if (full && (z < -FULL || co.n >= MAX_FULL)) { co.closeUp(); full = false; } if (sun && (z < -SUN || co.n >= MAX_SUN)) { co.inSun(); sun = false; }
-      let grown = 1; if (p.cheer) { const from = p.brave < .20 ? 999 : p.brave < .40 ? 56 : 28; grown = clamp((from + z) / 4); if (grown <= 0) continue; }         // seen along the street a crowd hides itself: far off, one in five will do
+      if (full && (z < -FULL || co.n >= close)) { co.closeUp(); full = false; } if (sun && (z < -SUN || co.n >= MAX_SUN)) { co.inSun(); sun = false; }
+      let grown = 1; if (p.cheer) { grown = clamp((p.from + z) / 4); if (grown <= 0) continue; }         // seen along the street a crowd hides itself: far off, one in five will do
       const x = p.x, stride = p.stride, size = p.size; p.x = Math.sign(x) * Math.min(6.08, Math.abs(x) + p.aside); p.size = size * grown; if (stride < .03) p.stride = -p.tap; co.put(p, z); p.x = x; p.stride = stride; p.size = size;
     }
     if (full) co.closeUp(); if (sun) co.inSun(); co.show();

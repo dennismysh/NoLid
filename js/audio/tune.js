@@ -1,7 +1,7 @@
 // Every run has its own song. The chords come from a small grammar: a few pillars, and the many ways jazz knows
 // of walking up to a pillar. The melody comes from one two-bar motif that is stated, answered, broken up and
 // brought home; the solos keep working on that same motif. Nothing here knows about sound or time in seconds.
-import { Chord, KINDS, mod12 } from './theory.js';
+import { Chord, mod12 } from './theory.js';
 import { clamp } from '../core/rng.js';
 
 // --- chords -----------------------------------------------------------------------------------------------------

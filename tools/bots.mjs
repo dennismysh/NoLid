@@ -17,17 +17,18 @@
 //   sigma    spread of every press around the moment it was meant for; late: how much too late under pressure
 //   lapse    lapses of attention per second (each around 0.6 s); slip: wrong key, or none; misread: takes a row for another
 //   greed    how it weighs beans against safety; calm: how much it avoids moving about for nothing
+//   surf     how much of the freedom in a lane change it spends on the coffee: moving when the wave is on its way back
 import { Run, TUNE } from '../js/sim/run.js';
 import { LANE } from '../js/config.js';
 import { Rng, clamp } from '../js/core/rng.js';
 import { newRow, ask, hop, hopped, aims, FREE, JUMP, SLIDE, WALL, FLOOR } from '../js/sim/ways.js';
 
 export const SKILLS = {
-  novice:  { look: 1.7, depth: 1, think: .62, sigma: .105, late: .05,  lapse: .16,  slip: .070, misread: .075, greed: .7, calm: 0,    tap: .20 },
-  average: { look: 2.2, depth: 2, think: .43, sigma: .075, late: .03,  lapse: .075, slip: .028, misread: .028, greed: .9, calm: .01,  tap: .16 },
-  good:    { look: 2.8, depth: 3, think: .30, sigma: .050, late: .015, lapse: .032, slip: .011, misread: .010, greed: 1,  calm: .03,  tap: .13 },
-  expert:  { look: 3.4, depth: 4, think: .21, sigma: .034, late: .005, lapse: .012, slip: .004, misread: .003, greed: 1,  calm: .05,  tap: .10 },
-  perfect: { look: 9,   depth: 5, think: 0,   sigma: 0,    late: 0,    lapse: 0,    slip: 0,    misread: 0,    greed: 0,  calm: .001, tap: .12 },
+  novice:  { look: 1.7, depth: 1, think: .62, sigma: .105, late: .05,  lapse: .16,  slip: .070, misread: .075, greed: .7, calm: 0,    surf: 0, tap: .20 },
+  average: { look: 2.2, depth: 2, think: .43, sigma: .075, late: .03,  lapse: .075, slip: .028, misread: .028, greed: .9, calm: .01,  surf: .1, tap: .16 },
+  good:    { look: 2.8, depth: 3, think: .30, sigma: .050, late: .015, lapse: .032, slip: .011, misread: .010, greed: 1,  calm: .03,  surf: .45, tap: .13 },
+  expert:  { look: 3.4, depth: 4, think: .21, sigma: .034, late: .005, lapse: .012, slip: .004, misread: .003, greed: 1,  calm: .05,  surf: .9, tap: .10 },
+  perfect: { look: 9,   depth: 5, think: 0,   sigma: 0,    late: 0,    lapse: 0,    slip: 0,    misread: 0,    greed: 0,  calm: .001, surf: 0, tap: .12 },
 };
 SKILLS.wander = { ...SKILLS.perfect, wander: true };
 const WORTH = { bean: .026, pot: 1.6, lid: .8, donut: 1 };             // in crashes
@@ -73,8 +74,22 @@ export class Bot {
     }
     let b = a0; for (let c = 0; c < 3; c++) if (V[c] > V[b] + 1e-9) b = c; for (let i = n - 1; i > 0; i--) b = back[i][b]; if (b < 0) b = a0;
     const q = rows[0]; this.goal = q; if (!hop(p0, a0, q, b, this.who)) { if (q.need[b] === JUMP || q.need[b] === SLIDE) this.keys.push({ a: q.need[b] === JUMP ? 'jump' : 'slide', t: r.t + Math.max(.02, q.t - .3) }); for (let c = a0; c !== b; c += Math.sign(b - a0)) this.keys.push({ a: b > a0 ? 'right' : 'left', t: r.t + .03 + .12 * Math.abs(c - a0) }); this.keys.sort((x, y) => x.t - y.t); return; }
-    const hurry = clamp(1.2 - q.t, 0, 1); let last = Math.max(r.t, this.lastKey + (k.tap || 0) * .8);
-    aims((a, t) => { let x = r.t + t + (k.sigma ? k.sigma * R.gauss() + k.late * hurry : 0); x = Math.max(x, last); last = x + k.tap * .8; this.keys.push({ a, t: x }); }, k.tap);
+    const hurry = clamp(1.2 - q.t, 0, 1), shift = b === a0 ? 0 : this._when(a0, b, q); let last = Math.max(r.t, this.lastKey + (k.tap || 0) * .8);
+    aims((a, t) => { let x = r.t + t + (a === 'left' || a === 'right' ? shift : 0) + (k.sigma ? k.sigma * R.gauss() + k.late * hurry : 0); x = Math.max(x, last); last = x + k.tap * .8; this.keys.push({ a, t: x }); }, k.tap);
+  }
+  /** Move a lane change within its window: early enough for what lies in the new lane, late enough for what lies in the
+   *  old one, and otherwise at the moment that leaves the smallest wave in the mug. Returns seconds. */
+  _when(a, b, q) {
+    const r = this.run, k = this.k, slack = hopped.width / 2 - 1.6 * k.sigma - .02; if (slack < .03 || k.wander) return 0; let t0 = 0, first = true; aims((act, t) => { if (first && act !== 'jump' && act !== 'slide') { t0 = t; first = false; } }, k.tap);
+    let lo = -slack, hi = slack; if (k.greed) for (const p of r.pickups) { if (p.taken || p.s <= r.s || p.s >= q.s) continue; const t = (p.s - r.s) / r.v, c = Math.round(p.lane) + 1; if (c === b) hi = Math.min(hi, Math.max(-slack, t - .19 - t0)); else if (c === a) lo = Math.max(lo, Math.min(slack, t + .01 - t0)); } if (lo > hi) lo = hi;
+    let best = clamp(0, lo, hi); if (!k.surf) return best;
+    const C = r.coffee, w2 = C._w2, d = C._d, push = .42 * C._gain, dir = Math.sign(b - a), T = TUNE.laneT, h = 1 / 60, from = best; let low = 1e9;
+    for (let i = 0; i < 7; i++) {
+      const at = lo + (hi - lo) * i / 6, go = Math.max(0, t0 + at); let x = C.tiltX, v = C._vx;
+      for (let t = 0; t < go + T + .02; t += h) { const u = clamp((t - go) / T), acc = u > 0 && u < 1 ? dir * LANE * (60 * u - 180 * u * u + 120 * u * u * u) / (T * T) : 0; v += (-push * acc - w2 * x - d * v) * h; x += v * h; }
+      const amp = Math.hypot(x, v / Math.sqrt(w2)); if (amp < low) { low = amp; best = at; }
+    }
+    return from + (best - from) * k.surf;
   }
   _matrix(p, q) { const m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const w = hop(p, a, q, b, this.who); m[a][b] = this.k.wander && hopped.width < FLOOR * .9 ? 0 : w; if (w && (this.k.wander ? hopped.width >= FLOOR * .9 : true)) q.land[b] = Math.max(q.land[b], hopped.land); } return m; }
   /** What lies between two rows is collected in the first lane or in the second, half and half. */
@@ -83,7 +98,7 @@ export class Bot {
 
 // ---- measuring ---------------------------------------------------------------------------------------------------------
 export function play(skill, seed, o = {}) {
-  const run = new Run({ seed, daily: o.daily }), k = SKILLS[skill], bot = k ? new Bot(run, k, seed) : null, max = o.max ?? 25000, dt = 1 / 120, immortal = o.immortal; run.start();
+  const run = new Run({ seed, daily: o.daily }), k = SKILLS[skill], bot = k ? new Bot(run, k, seed) : null, max = o.max ?? 15000, dt = 1 / 120, immortal = o.immortal; run.start();
   const out = { s: 0, t: 0, hits: [], beans: [], events: {}, spilled: null }; let i = 0;
   while (!run.over && run.s < max) {
     if (skill === 'follow') { const m = run.director.moves; while (i < m.length && m[i].s < run.s - 40) i++; for (const x of m) if (!x.done && x.s <= run.s) { x.done = true; run.press(x.key); } } else bot.step(dt);

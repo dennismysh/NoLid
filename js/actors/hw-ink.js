@@ -23,9 +23,9 @@ export const MOVE = {
   PUFF: 6,      // little clouds, over and over: a per second, b = how high, c = how big
   DROPS: 7,     // falling water, over and over: a = how wide, b = how high, c = 1 always, 0 only after a hit
   JET: 8,       // a leak, breathing: a = how much
-  TIP: 9,       // a hat, raised by a as you fly over. When hit it leaves, like FLY
+  TIP: 9,       // a hat, raised by a as you fly over. When hit it leaves like FLY, well to one side
   FLY: 10,      // knocked off when hit: a sideways, b up (m/s), c = share of the runner's speed
-  GUSH: 11,     // not there until hit, then a column of water
+  GUSH: 11,     // not there until hit, then a jet of water; the pressure is gone within a second
   SQUASH: 12,   // soft: flattens by a and comes back
   ROCK: 13,     // springs about its hinge when hit: a sideways, b forwards (radians), c times a second
   DUCK: 14,     // gets down by a when hit
@@ -125,7 +125,7 @@ export const MOTION = /* glsl */`
   }
   else if (${move('PUFF')}) { float a = fract(uTime * aArg.x + rnd); q *= (.4 + aArg.z * a) * smoothstep(1., .65, a) * smoothstep(0., .12, a); p = hinge + q + vec3(.13 * a * sin(a * 7. + rnd * 20.) + uWind * .25 * a, aArg.y * a, 0.); }
   else if (${move('DROPS')}) {
-    float t = aArg.z > .5 ? uTime : age, a = fract(t * 1.3 + rnd), r = aArg.x * a * (.55 + .45 * h11(rnd * 77.)), f = rnd * 44.; gone = gone || t < 0. || (aArg.z < .5 && t < rnd * .5);
+    float t = aArg.z > .5 ? uTime : age, a = fract(t * 1.3 + rnd), r = aArg.x * a * (.55 + .45 * h11(rnd * 77.)), f = rnd * 44.; gone = gone || t < 0. || (aArg.z < .5 && (t < rnd * .3 || t > .92));
     p = hinge + q * (1. - .4 * a) + vec3(cos(f) * r, aArg.y * a * (2.3 - 4.2 * a), sin(f) * r); p.y = max(p.y, .02);
   }
   else if (${move('JET')}) { q *= 1. + aArg.x * flex * sin(uTime * 17. + rnd * 20.); p = hinge + q; }
@@ -135,10 +135,10 @@ export const MOTION = /* glsl */`
       float r = min(hinge.y, .12), a = (4. + 9. * h11(rnd * 91. + 4.)) * (1. - exp(-1.5 * age)) / 1.5;
       vec3 ax = normalize(vec3(h11(rnd * 71. + 1.), h11(rnd * 37. + 2.) * .4, h11(rnd * 53. + 3.)) - vec3(.501, .2, .502));
       q = spun(q, ax, a); n = spun(n, ax, a);
-      p = vec3(hinge.x + aArg.x * (1. - exp(-1.6 * age)) / 1.6, r + hop(hinge.y - r, aArg.y, age), hinge.z) + q + vec3(0., 0., -uShove * aArg.z * (1. - exp(-1.8 * age)) / 1.8) * turn;
+      p = vec3(hinge.x + aArg.x * (int(limb) == ${MOVE.TIP} ? 14. : 1.) * (1. - exp(-1.6 * age)) / 1.6, r + hop(hinge.y - r, aArg.y, age), hinge.z) + q + vec3(0., 0., -uShove * aArg.z * (1. - exp(-1.8 * age)) / 1.8) * turn;
     }
   }
-  else if (${move('GUSH')}) { if (age < 0.) gone = true; else { float g = 1. - exp(-10. * age); q *= vec3(.5 + .5 * g, g * (1. + .05 * sin(age * 33.)), .5 + .5 * g); p = hinge + q; } }
+  else if (${move('GUSH')}) { float g = age < 0. ? 0. : (1. - exp(-13. * age)) * smoothstep(.92, .5, age); gone = gone || g < .02; q *= g * (1. + .05 * sin(age * 33.)); p = hinge + q; }
   else if (${move('SQUASH')}) { if (age > 0.) { float k = aArg.x * exp(-5. * age) * cos(15. * age); q *= vec3(1. + .5 * k, 1. - k, 1. + .5 * k); p = hinge + q; } }
   else if (${move('ROCK')}) { float k = ring(age, aArg.z, 3.2); mat2 r = rot2(aArg.x * k); q.xy = r * q.xy; n.xy = r * n.xy; r = rot2(-aArg.y * k); q.yz = r * q.yz; n.yz = r * n.yz; p = hinge + q; }
   else if (${move('DUCK')}) { p.y += .012 * sin(uTime * 1.7 + inst.x * 9.); if (age > 0.) p.y -= aArg.x * (1. - exp(-16. * age)); }

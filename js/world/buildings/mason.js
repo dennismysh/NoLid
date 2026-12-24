@@ -25,8 +25,8 @@ export class Mason extends Kit {
   pin(x, y) { this.px = Array.isArray(x) ? x : [x, x]; this.py = Array.isArray(y) ? y : [y, y]; return this; }
   as(part) { this.part = part; return this; }
   only(n, storeys = 0) { this.bit = n + 32 * storeys; return this; }
-  /** Thin ironwork: never thinner than a pen stroke, folded into the wall when far away. */
-  iron(on = true) { return this.flex(on ? 1 : 0, on ? THIN : 0); }
+  /** Ironwork: folds flat against the wall when far away. fine 1 (rails, posts): never thinner than a pen stroke, gone by 46 m; 0 (landings): gone by 76 m. */
+  iron(on = true, fine = 1) { return this.flex(on ? fine : 0, on ? THIN : 0); }
   add(verts, tris, o) {
     const from = this.pos.length / 3; super.add(verts, tris, o);
     verts.forEach((v, i) => { const x = this.pos[(from + i) * 3], y = this.pos[(from + i) * 3 + 1]; const f = v.fit || [x < 0 ? this.px[0] : this.px[1], y < 0 ? this.py[0] : this.py[1]]; this.fits.push(f[0], f[1], this.bit, this.part); });
@@ -69,7 +69,7 @@ flat out vec4 vFit, vWin, vArt, vPal; flat out float vPart;`;
 const FIT = /* glsl */`
   float W = iFit.x, G = iFit.y, F = iFit.z, N = iFit.w; bool gone = false;
   float ahead = -M[3].z;
-  if (limb > .5 && limb < 1.5) { p += n * flex * clamp(ahead * .0011 - .012, 0., .05); float k = 1. - smoothstep(50., 64., ahead); p.z *= k; gone = k < .01; }
+  if (limb > .5 && limb < 1.5) { p += n * flex * clamp(ahead * .0011 - .012, 0., .05); float k = 1. - smoothstep(mix(62., 32., flex), mix(76., 46., flex), ahead); p.z *= k; gone = k < .01; }
   if (aFit.x > 5.) { float i = aFit.x - 10.; p.x += ((i + .5) / iWin.x - .5) * W; gone = gone || i > iWin.x - .5; } else p.x += aFit.x * W;
   if (aFit.y > 69.) p.y += G + (N - aFit.y + 100.) * F;
   else if (aFit.y > 39.) { float k = aFit.y - 40.; p.y += G + k * F + iWin.z; gone = gone || k > N - .5; }

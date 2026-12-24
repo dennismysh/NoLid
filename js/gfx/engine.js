@@ -42,6 +42,7 @@ export class Engine {
   render() {
     const r = this.renderer, L = this.look, F = this.mFinal.uniforms, W = this.rt.width, H = this.rt.height;
     r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear(true, true, true); r.render(this.scene, this.camera);
+    this.cost = r.info.render.calls * 1e7 + r.info.render.triangles;                // for the test tools
     if (L.bloom > .01) {
       this.mDown.uniforms.tCol.value = this.rt.textures[0]; this.mDown.uniforms.uPx.value.set(1 / W, 1 / H); this._draw(this.mDown, this.g0);
       for (let i = 0; i < 2; i++) { const k = i ? 2.4 : 1; this.mBlur.uniforms.tCol.value = this.g0.texture; this.mBlur.uniforms.uDir.value.set(k / this.g0.width, 0); this._draw(this.mBlur, this.g1); this.mBlur.uniforms.tCol.value = this.g1.texture; this.mBlur.uniforms.uDir.value.set(0, k / this.g0.height); this._draw(this.mBlur, this.g0); }

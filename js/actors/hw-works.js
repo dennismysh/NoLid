@@ -31,8 +31,10 @@ export function hydrant() {
     k.paint('#d6eef4').cyl(.20, .20, .012, { at: [.40, .022, .16], seg: 12, scale: [1, 1, .8] });
     for (let i = 0; i < 3; i++) k.part({ move: MOVE.DROPS, at: [.45, .20, .10], v: [.06, .15, 1], rnd: .1 + i * .333 }, () => k.paint('#e6f7fb', { as: PAINT.WATER }).ball([.022, .034, .022], { at: [.45, .20, .10], seg: 5, rings: 4 }));
   });
-  k.part({ move: MOVE.GUSH, at: [0, .56, 0] }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).lathe([[.10, .56], [.085, 1.0], [.10, 1.7], [.17, 2.25], [.38, 2.58], [.56, 2.5], [.60, 2.2]], { seg: 12 }));
-  for (let i = 0; i < 10; i++) k.part({ move: MOVE.DROPS, at: [0, 2.35, 0], v: [1.5, 1.25, 0], rnd: i / 10 + .03 }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).ball([.05, .075, .05], { at: [0, 2.35, 0], seg: 5, rings: 4 }));
+  k.mirror(sd => {                                           // hit: both ears blow, low and outward, so that you never lose sight of the runner
+    k.part({ move: MOVE.GUSH, at: [.46, .27, 0] }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).tube([[.46, .27, 0], [.72, .60, .03], [1.05, .74, .06], [1.38, .52, .09], [1.56, .06, .11]], t => .042 + .022 * t, { seg: 10, sides: 6 }));
+    for (let i = 0; i < 4; i++) k.part({ move: MOVE.DROPS, at: [1.25, .66, .08], v: [.42, .42, 0], rnd: i / 4 + (sd > 0 ? .04 : .16) }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).ball([.035, .05, .035], { at: [1.25, .66, .08], seg: 5, rings: 4 }));
+  });
   return k;
 }
 

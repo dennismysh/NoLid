@@ -13,9 +13,10 @@ export class FootClock {
     if (this.t < 0 || dt <= 0 || dt > .5) { if (dt === 0) return; this.q = q; this.jumped = true; this.scale = this.t < 0 ? 1 : this.scale; }
     else {
       this.scale = damp(this.scale, Math.min(1.5, (run.t - this.runT) / dt), 14, dt);           // slow motion is sim time running behind real time
-      const guess = this.q + this.travel(dt), off = q - guess; if (Math.abs(off) > .7) { this.q = q; this.jumped = true; } else this.q = guess + off * (1 - Math.exp(-dt / .11));
+      const guess = this.q + this.travel(dt), off = q - guess; if (Math.abs(off) > .7) { this.q = q; this.jumped = true; } else this.q = guess + off * (1 - Math.exp(-dt / .2));
     }
-    this.t = now; this.runT = run.t; this.rate = run.v / L * this.scale; this.push = run.az / L * this.scale;
+    const slow = Math.abs(this.scale - 1) < .16 ? 1 : this.scale;                 // whole steps per frame make this flicker by a few per cent; only believe real slow motion
+    this.t = now; this.runT = run.t; this.rate = run.v / L * slow; this.push = run.az / L * slow;
   }
   /** Quarters covered in the next `s` seconds: legs that are speeding up or slowing down finish doing so (a sixth of a second is typical). */
   travel(s) { const k = 6, e = 1 - Math.exp(-k * s); return Math.max(0, this.rate * s + this.push * (s / k - e / (k * k))); }

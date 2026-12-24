@@ -1,9 +1,9 @@
 // The band: who plays, what comes next, and how closely they stay together.
 // It thinks one section (eight bars) ahead for the harmony, one bar ahead for the notes, and hands each note to the
 // stage about an eighth of a second before it is due.
-import { Rng, clamp, hash32, lerp } from '../core/rng.js';
+import { Rng, clamp, hash32 } from '../core/rng.js';
 import { Tune, changes, finder } from './tune.js';
-import { mod12, noteName } from './theory.js';
+import { mod12 } from './theory.js';
 import { Bassist, Drummer, Pianist, Singer } from './players.js';
 
 // Each player listens to one of the city's 48 oscillators. In step, they are one band; as the city lets go, each drifts by
@@ -115,4 +115,4 @@ const mean = ph => { let x = 0, y = 0; for (let i = 0; i < ph.length; i++) { x +
 const lag = (ph, i, m) => Math.sin(ph[i % ph.length] - m);
 /** The next value of the logistic map, so the band is as busy as the bar it is about to play and not the one before. */
 const foresee = c => clamp(c.nextX ?? c.r * c.x * (1 - c.x));
-export { EAR, ENTER, mean, lag, noteName };
+export { mean, lag };

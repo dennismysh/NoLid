@@ -27,9 +27,9 @@ const HORIZON = 5;                  // seconds: director.info gives log2(ways) f
 
 // ---- The curves. Everything about how hard the game is, in one place. ------------------------------------------
 export const CURVE = {
-  gap: s => .96 + 1.5 * Math.exp(-s / 900),                          // beats from one row to the next: 2.5 → 1
-  bits: s => .34 + .62 * Math.exp(-s / 1500),                        // log2(ways through) per second: falls, never to zero
-  hazard: s => .010 + .075 * (1 - Math.exp(-s / 2600)),              // −ln P(best way) per second, for the person in ways.js
+  gap: s => 1.02 + 1.45 * Math.exp(-s / 215),                        // beats from one row to the next: 2.5 → 1
+  bits: s => .68 + .26 * Math.exp(-s / 1500),                        // log2(ways through) per second: falls, never to zero
+  hazard: s => .022 + .032 * (1 - Math.exp(-s / 1500)),              // −ln P(best way) per second, for the person in ways.js
   temperature: h => .85 + 2.3 * Math.pow(h, 1.5),
   beans: s => lerp(1.15, 1.65, Math.exp(-s / 1500)),                 // laid per second of running
   pot: 400, lid: 550, donut: 1000,                                   // metres between them, give or take
@@ -40,7 +40,7 @@ export const CURVE = {
 function clash(A, B) {
   const a = A.k, b = B.k; if (a.h[1] < .15 || b.h[1] < .15) return false;                   // one drives over puddles
   if (a.h[0] >= b.h[1] || b.h[0] >= a.h[1]) return false;                                    // or walks under a banner
-  const S = (a.depth + b.depth) / 2 + .5, X = (a.span + b.span) * LANE / 2 - .45, still = A.m === 'still' && B.m === 'still';
+  const S = (a.depth + b.depth) / 2 + .5, X = (a.span + b.span) * LANE / 2 - .3, still = A.m === 'still' && B.m === 'still';
   if (still) return Math.abs(A.at - B.at) < S && Math.abs(A.lane - B.lane) * LANE < X;
   const lo = Math.min(A.m === 'still' ? 1e9 : A.at - 60, B.m === 'still' ? 1e9 : B.at - 60), hi = Math.min(A.at, B.at) + 2;
   if (A.m === 'drift' || B.m === 'drift') { for (let g = lo; g <= hi; g += 1.5) if (Math.abs(sAt(A, g) - sAt(B, g)) < S && Math.abs(xAt(A, g) - xAt(B, g)) < X) return true; return false; }
@@ -72,6 +72,9 @@ export class Director {
   /** Where the next row will stand. Setting it starts the street there, without lessons (for developers). */
   get next() { return this.last ? this.last.s : this.from; }
   set next(s) { this.from = s; this.last = null; this.rows = []; this.moves = []; this.job = null; for (const k in this.due) this.due[k] = Math.max(this.due[k], s + (k === 'bean' ? 0 : 60 * this.treats.next() + 30)); }
+
+  /** For developers (?s=): begin planning at distance s, without the lessons. */
+  jump(s) { this.next = s; }
 
   /** The proven line at distance s: { lane (−1..1, smooth), act: 'run' | 'jump' | 'slide' }. The customer runs it, far ahead. */
   pathAt(s) {
@@ -113,7 +116,7 @@ export class Director {
       const m = survey(p, rows, J.n, this.crowd, this.lane);
       if (m.open && m.best > 0) {
         const want = this._wanted(rows, m.time, run), bits = Math.log2(m.ways) / m.time, hazard = -Math.log(m.best) / m.time;
-        const cost = ((bits - want.bits) / .16) ** 2 + (Math.log((hazard + .004) / (want.hazard + .004)) / .5) ** 2;
+        const cost = ((bits - want.bits) / .16) ** 2 + (Math.log((hazard + .004) / (want.hazard + .004)) / .5) ** 2 - (rows.fresh ? 3 : 0);       // something new is worth a detour from the curve
         if (cost < J.cost) { J.cost = cost; J.best = rows; J.m = m; J.want = want; J.bits = bits; J.hazard = hazard; }
       }
     }
@@ -130,14 +133,14 @@ export class Director {
     return { bits, hazard, tension: x };
   }
   _draft(J, run) {
-    const rows = [], ease = J.ease || 0, closed = clamp((J.j + this.rng.next()) / DRAFTS - .3 * ease), now = { turn: this.turn, used: new Map(), fresh: false, n: this.count }; let p = this.last;
+    const p0 = this.last, rows = [], ease = J.ease || 0, mu = lerp(-1.8, 4, (J.j + this.rng.next()) / DRAFTS) + 1.5 * heatAt(p0.s) - ease, now = { turn: this.turn, used: new Map(), fresh: false, n: this.count }; let p = this.last;
     for (let i = 0; i < J.n; i++) {
       const q = this._when(p, run, ease); let ok = false;
-      for (let tries = 0; tries < 5 && !ok; tries++) { const keep = now.turn, fresh = now.fresh; q.enc.length = 0; this._fill(q, tries < 4 ? closed : 0, now, run); ask(q, p); ok = this._fits(p, q, rows); if (!ok) { now.turn = keep; now.fresh = fresh; } }
+      for (let tries = 0; tries < 8 && !ok; tries++) { const keep = now.turn, fresh = now.fresh; q.enc.length = 0; this._fill(q, tries < 7 ? mu : -9, now, run); ask(q, p); ok = this._fits(p, q, rows); if (!ok) { now.turn = keep; now.fresh = fresh; } }
       if (!ok) return null;
-      for (const e of q.enc) now.used.set(e.kind, now.n); now.n++; rows.push(q); p = q;
+      for (const e of q.enc) { now.used.set(e.kind, now.n); now.act = e.k.act; } now.n++; rows.push(q); p = q;
     }
-    rows.turn = now.turn; rows.used = now.used; return rows;
+    rows.turn = now.turn; rows.fresh = now.fresh; return rows;
   }
 
   /** The row after p: how many beats later, and how far that is. */
@@ -154,16 +157,17 @@ export class Director {
     // The pull of the mug. Two pushes that are a whole number of swings apart add up; anyone who moves on every
     // row without listening to the coffee pumps the wave. (Half a swing off, the second push cancels the first.)
     const swing = 1 / (this.daily ? this.hum : run.coffee.freq), whole = Math.max(1, Math.round(t / swing)) * swing;
-    t = Math.max(.42, lerp(t, whole, .8 * h * (1 - strict))); s = p.s + t * v; b = p.b + (s - p.s) / beatLen((s + p.s) / 2);
+    t = Math.max(.5, lerp(t, whole, .8 * h * (1 - strict))); s = p.s + t * v; b = p.b + (s - p.s) / beatLen((s + p.s) / 2);
     const q = newRow(s, speedAt(s), t); q.b = b; q.raw = raw; return q;
   }
 
-  /** What stands there. `closed` 0..1: how eagerly the lanes that are left are filled as well. */
-  _fill(q, closed, now, run) {
+  /** What stands there. This is a grand canonical ensemble: the number of things is not fixed, and μ, the chemical
+   *  potential, says how much the street wants another lane filled. Every draft has a different μ, from idle to packed. */
+  _fill(q, mu, now, run) {
     const R = this.rng, scene = this.city.block(q.s / BLOCK).scene, h = heatAt(q.s), T = CURVE.temperature(h), strict = run.chaos.at(q.b), corner = q.s % BLOCK < CROSS_W, taken = [false, false, false]; let room = 3;
     for (let i = 0; i < 4 && room > 0; i++) {
-      if (i > 0 && !R.chance(closed * (i === 1 ? 1 : .8))) break;
-      const k = this._kind(scene, T, h, room, q, now, corner, i > 0); if (!k) break;
+      if (i > 0 && !R.chance(1 / (1 + Math.exp(-mu)))) break;
+      const k = this._kind(scene, T, mu, h, room, q, now, corner, i > 0); if (!k) break;
       const lane = this._lane(k.span, taken, now, strict); if (lane === null) break;
       const e = { kind: k.id, k, at: q.s, lane, m: 'still', w: {} }; this._motion(e, h, q.v, corner, this.used.has(k.id)); q.enc.push(e);
       if (k.surface) continue;
@@ -172,15 +176,15 @@ export class Director {
     }
   }
   /** Boltzmann: P(kind) ∝ e^(−E/T). Energy is −ln of its weight in this scene, plus a cost for having been here just now. */
-  _kind(scene, T, h, room, q, now, corner, second) {
+  _kind(scene, T, mu, h, room, q, now, corner, second) {
     const W = this._w ??= new Float64Array(ALL.length); let sum = 0;
     for (let i = 0; i < ALL.length; i++) {
       const k = ALL[i]; W[i] = 0; if (k.heat > h || k.span > room || (second && k.surface) || q.enc.some(e => e.kind === k.id)) continue;
-      const fresh = !this.used.has(k.id) && !now.used.has(k.id); if (fresh && (second || now.fresh)) continue;
+      const fresh = !this.used.has(k.id) && !now.used.has(k.id); if (fresh && (second || now.fresh || !k.scene[scene])) continue;     // you meet a thing at home first, alone
       const since = now.n - (now.used.get(k.id) ?? this.used.get(k.id) ?? -99);
-      let E = -Math.log(k.scene[scene] || .025) + 4 * Math.exp(-(since - 1) / 2.5) - (fresh && k.scene[scene] ? .9 : 0) + (k.surface ? .6 : 0);
+      let E = -Math.log(k.scene[scene] || .025) + 6 * Math.exp(-(since - 1) / 4) + (k.act === now.act ? .9 : 0) - (fresh ? 1.2 : 0) - (k.move.length > 1 || k.move[0] !== 'still' ? 1.3 * h : 0);
       if (k.move.includes('cross')) E += corner ? -.7 : .3;                                   // side streets are where things come out of
-      sum += W[i] = Math.exp(-E / T);
+      sum += W[i] = Math.exp(-E / T + mu * ((k.span === 2 ? .25 : 0) + (k.act === 'dodge' ? .22 : 0)));
     }
     if (!sum) return null; let r = this.rng.next() * sum; for (let i = 0; i < ALL.length; i++) if (W[i] && (r -= W[i]) <= 0) return ALL[i]; return null;
   }
@@ -227,7 +231,7 @@ export class Director {
       for (const e of q.enc) { const x = encounter({ kind: e.kind, at: e.at, lane: e.lane, m: e.m, w: e.w, seed: this.rng.next() }); (q.live ??= []).push(x); run.encounters.push(x); this.used.set(e.kind, this.count); }
       this.count++; this.rows.push(q); p = q; a = b;
     });
-    this.moves.sort((x, y) => x.s - y.s); this.last = p; this.lane = a; if (J) { this.crowd = J.m.crowd; this.turn = rows.turn; }
+    this.moves.sort((x, y) => x.s - y.s); this.last = p; this.lane = a; this.crowd = J ? J.m.crowd : [0, 1, 2].map(c => c === a ? 1 : 0); if (J) this.turn = rows.turn;
     this.mercy *= .4; this._treats(run, first, rows);
   }
 

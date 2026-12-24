@@ -9,13 +9,13 @@ const WHITE = '#fffaf2', QUILL = '#d3d6ee', ORANGE = '#ff9636', DARK = '#2a2036'
 /** A goose with its neck up and its wings out. Origin: the ground under it, beak toward +z. */
 function goose1(k) {
   const G = { body: k.joint([0, .42, 0], 0), wing: [], tip: [], leg: [] };
-  k.paint(WHITE, { fade: [.88, 1.02], emis: .25 }).ball([.180, .170, .30], { at: [0, .42, -.02], rot: [-.14, 0, 0], seg: 12, rings: 8 }).cyl(.115, .012, .24, { at: [0, .52, -.33], rot: [-1.12, 0, 0], seg: 7, scale: [1, 1, .6] });
-  k.fuse(() => { k.paint(WHITE, { emis: .25 }); G.neck = k.joint([0, .49, .19], G.body); k.pill([.072, .056], .17, { at: [0, .585, .20], seg: 8, rings: 2 }); G.neck2 = k.joint([0, .67, .215], G.neck); k.pill([.055, .048], .17, { at: [0, .755, .22], seg: 8, rings: 2 }); G.head = k.joint([0, .85, .22], G.neck2); k.ball([.068, .066, .094], { at: [0, .885, .255], seg: 9, rings: 6 }); });
+  k.paint(WHITE, { fade: [.88, 1.02], emis: 1.24 }).ball([.180, .170, .30], { at: [0, .42, -.02], rot: [-.14, 0, 0], seg: 12, rings: 8 }).cyl(.115, .012, .24, { at: [0, .52, -.33], rot: [-1.12, 0, 0], seg: 7, scale: [1, 1, .6] });
+  k.fuse(() => { k.paint(WHITE, { emis: 1.24 }); G.neck = k.joint([0, .49, .19], G.body); k.pill([.072, .056], .17, { at: [0, .585, .20], seg: 8, rings: 2 }); G.neck2 = k.joint([0, .67, .215], G.neck); k.pill([.055, .048], .17, { at: [0, .755, .22], seg: 8, rings: 2 }); G.head = k.joint([0, .85, .22], G.neck2); k.ball([.068, .066, .094], { at: [0, .885, .255], seg: 9, rings: 6 }); });
   k.paint(ORANGE).cyl(.046, .018, .145, { at: [0, .888, .395], rot: [PI / 2, 0, 0], seg: 7, scale: [1.05, 1, .62] }); k.tiny(() => k.paint(DARK).mirror(() => { k.ball([.012, .018, .017], { at: [.060, .902, .285], seg: 6, rings: 3 }).box([.016, .017, .078], { at: [.060, .932, .288], rot: [.55, 0, 0], one: true }); }));
   G.jaw = k.joint([0, .868, .325], G.head); k.paint('#f07f2a').cyl(.036, .014, .125, { at: [0, .858, .385], rot: [PI / 2, 0, 0], seg: 6, scale: [1.05, 1, .5] }); k.tiny(() => k.paint('#d93f62').box([.03, .012, .10], { at: [0, .873, .38], one: true }));
   k.mirror(() => {
-    G.wing.push(k.joint([.135, .53, .04], G.body)); k.paint(WHITE, { emis: .25 }).slab([[-.03, -.13], [.08, -.21], [.16, -.17], [.23, -.23], [.32, -.17], [.31, .085], [-.03, .06]], .035, { at: [.135, .53, .04] });
-    G.tip.push(k.joint([.435, .56, .04], k.limb)); k.paint(QUILL, { emis: .2 }).slab([[-.02, -.19], [.07, -.28], [.12, -.18], [.19, -.24], [.22, -.12], [.29, -.13], [.275, .02], [.16, .085], [-.02, .06]], .028, { at: [.435, .56, .04] });
+    G.wing.push(k.joint([.135, .53, .04], G.body)); k.paint(WHITE, { emis: 1.24 }).slab([[-.03, -.13], [.08, -.21], [.16, -.17], [.23, -.23], [.32, -.17], [.31, .085], [-.03, .06]], .035, { at: [.135, .53, .04] });
+    G.tip.push(k.joint([.435, .56, .04], k.limb)); k.paint(QUILL, { emis: 1.14 }).slab([[-.02, -.19], [.07, -.28], [.12, -.18], [.19, -.24], [.22, -.12], [.29, -.13], [.275, .02], [.16, .085], [-.02, .06]], .028, { at: [.435, .56, .04] });
   });
   k.mirror(() => { G.leg.push(k.joint([.078, .30, 0], G.body)); k.paint(ORANGE).cyl(.019, .022, .27, { at: [.078, .155, 0], seg: 5, open: true }).slab([[-.045, -.03], [.045, -.03], [.085, .135], [0, .11], [-.085, .135]], .022, { at: [.078, .012, 0], rot: [PI / 2, 0, 0] }); });
   return G;

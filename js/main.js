@@ -4,6 +4,7 @@ import { Engine } from './gfx/engine.js';
 import { U } from './gfx/material.js';
 import { setHour } from './gfx/palette.js';
 import { Run } from './sim/run.js';
+import { speedAt } from './sim/pace.js';
 import { Rng, hash32, damp, clamp, lerp, noise1 } from './core/rng.js';
 import { listen } from './core/input.js';
 import { Camera } from './camera.js';
@@ -49,7 +50,7 @@ class Game {
   }
   set(k, v) { this.settings[k] = v; store.set('settings', this.settings); if (k === 'muted') this.audio.setMuted(v); if (k === 'calm') { this.camera.calm = v; this.engine.look.wobble = v ? 0 : .35; } this.ui.settings?.(this.settings); }
   fresh(seed, daily) {
-    this.run = new Run({ seed, daily }); this.run.best = this.best; const jump = +(Q.get('s') || 0); if (jump) { this.run.s = jump; this.run.vBase = 99; this.run.director.next = jump + 60; }
+    this.run = new Run({ seed, daily }); this.run.best = this.best; const jump = +(Q.get('s') || 0); if (jump) { this.run.s = jump; this.run.vBase = speedAt(jump); this.run.director.jump?.(jump, this.run); }
     for (const w of this.worlds) w.reset(this.run); for (const a of [...this.actors, this.standin, this.pickups]) a.clear(); this.acc = 0; this.slow = 0; this.time = 1;
   }
   seed() { return +(Q.get('seed') || 0) || (hash32(String(Math.random()) + Date.now()) % 90000 + 10000); }
