@@ -157,7 +157,7 @@ function hall(k) {
 /** Where it all begins: a low house on the corner with an open cup on its roof. */
 function cafe(k) {
   k.paint('#fff').body(); cornice(k, { out: .55, high: .4, crown: .22, teeth: 5 });
-  k.as(P.GABLE).pin(0, TOP); const g = [[-2.9, 0], [-2.9, .5], [-2.4, .7], [-1.9, 1.3], [-1.6, 2.1], [-1.1, 2.7], [0, 2.95], [1.1, 2.7], [1.6, 2.1], [1.9, 1.3], [2.4, .7], [2.9, .5], [2.9, 0]].reverse();
+  k.pin(0, TOP); const g = [[-2.9, 0], [-2.9, .5], [-2.4, .7], [-1.9, 1.3], [-1.6, 2.1], [-1.1, 2.7], [0, 2.95], [1.1, 2.7], [1.6, 2.1], [1.9, 1.3], [2.4, .7], [2.9, .5], [2.9, 0]].reverse();
   k.as(P.WALL).slab(g, .4, { at: [0, .2, -.02] }).as(P.TRIM).slab(g.map(([x, y]) => [x * 1.06, y * 1.05 + (y > 0 ? .06 : 0)]), .3, { at: [0, .2, -.12] });
   // the cup: no lid
   const X = 3.6, Z = -2.4; k.pin(0, TOP).iron().as(P.IRON); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box([.09, 1.0, .09], { at: [X + a * .8, .6, Z + b * .8], one: true }); k.iron(false);

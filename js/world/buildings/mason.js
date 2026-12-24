@@ -13,9 +13,9 @@
 import * as THREE from '../../../vendor/three.min.js';
 import { Kit } from '../../gfx/kit.js';
 import { ink } from '../../gfx/material.js';
-// DEPTH: the street module's side-street terraces begin where these end walls stop, 15.4 m from the middle of the road
 
-export const GROUND = 0, TOP = 1, SHOPS = 2, DEPTH = 8.9;
+export const GROUND = 0, TOP = 1, SHOPS = 2;
+export const DEPTH = 8.9;                                // end walls stop 15.4 m from the middle of the road: there the street's own terraces begin
 export const storey = k => 10 + k, sill = k => 40 + k, below = k => 100 + k, above = k => 100 - k, bay = i => 10 + i;
 export const PART = { PLAIN: 0, FRONT: 1, END: 2, ROOF: 3, PANEL: 4, TILES: 5, DORMER: 6, CORNICE: 7, WALL: 8, TRIM: 9, ACCENT: 10, ROOFING: 11, BULBS: 12, GLASS: 13, IRON: 14, WOOD: 15, GABLE: 16, RAILING: 17 };
 export const THIN = 1;                                 // limb code for thin bars: they fold away before they turn to noise

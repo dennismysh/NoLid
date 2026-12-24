@@ -1,3 +1,5 @@
 #!/bin/sh
-# Copy exactly what the page needs into a clean folder: tools/stage.sh /tmp/pub
-cd "$(dirname "$0")/.." && rm -rf "$1" && mkdir -p "$1" && cp -r index.html css fonts js vendor "$1"/ && find "$1" -type f | wc -l && du -sh "$1" | cut -f1
+# Copy exactly what the page needs into pub/, then list anything imported that is missing there.
+cd "$(dirname "$0")/.." && rm -rf pub && mkdir pub && cp -r index.html css fonts js vendor pub/ && find pub -type f | wc -l && du -sh pub | cut -f1
+cd pub && grep -rhoE "from '(\.[^']+)'" js | sort -u | wc -l
+for f in $(find js -name '*.js'); do d=$(dirname $f); for i in $(grep -hoE "from '\.[^']+'" $f | sed "s/from '//;s/'//"); do [ -f "$d/$i" ] || echo "MISSING $d/$i (from $f)"; done; done

@@ -129,7 +129,6 @@ const PICS = (() => {
     spill() { path('M10 30H90V84H10Z', 0, 'b'); path('M36 56C22 44 36 34 48 42C56 30 74 42 66 54C78 62 64 78 52 70C42 80 26 70 36 56Z', 0, 'a'); for (let x = 14; x < 90; x += 9) { line([[x, 24], [x, 28]], 3); line([[x, 86], [x, 90]], 3); } },
     seeds() { for (let i = 0; i < 21; i++) { const r = 7.6 * Math.sqrt(i + .4), t = i * 2.39996; disc(50 + r * Math.cos(t), 48 + r * Math.sin(t), 4.6, i % 3 ? 'a' : 'b'); } },
     pot() { path('M26 40H70Q78 62 66 84H30Q18 62 26 40Z', 0, 'b'); path('M72 50Q92 46 86 62Q82 74 71 74', 6); path('M26 52Q8 50 8 36', 8); path('M30 38Q48 26 66 38Z', 0, 'a'); disc(48, 26, 5, 'a'); path('M36 62Q48 54 60 62', 4, 'a'); },
-    ear() {},
   };
   return (ctx, name) => { g = ctx; P[name]?.(); };
 })();
