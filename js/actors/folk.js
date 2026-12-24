@@ -62,7 +62,7 @@ export class Folk {
   handles(kind) { return kind in ACTS; }
   sync(run, dt, list) {
     const E = this.engine; this.ink.uniforms.uPx.value = 2 / (E.camera.projectionMatrix.elements[5] * E.rt.height) * E.look.line * Math.max(1, Math.min(E.rt.width, E.rt.height) / 780 * 1.25);
-    this.stamp++;
+    this.ink.uniforms.uMe.value = run.x; this.stamp++;
     if (this.waiting.length) this._prepare(run);
     for (const e of list) { let a = this.actors.get(e); if (!a) this.actors.set(e, a = new Actor(this, ACTS[e.kind], e, run)); a.stamp = this.stamp; a.update(run, dt); }
     if (this.warm && this.stamp % 8 === 0) this.warm();

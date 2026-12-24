@@ -47,14 +47,18 @@ const FDECL = /* glsl */`
 in vec3 vRest;
 flat in float vCode;
 flat in vec4 vNum;
+uniform float uMe;                                // where the runner is, across the street
+// What is carried over your head (vNum.z = 1) opens along your lane once you are through, so that you see what comes next.
+bool overhead(){ return vNum.z > .5 && vWorld.z > .25 && vWorld.y > 1.02 && abs(vWorld.x - uMe) < .88 * smoothstep(.25, .85, vWorld.z); }
 float seg2(vec2 p, vec2 a, vec2 b){ p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
 `;
 const SURFACE = /* glsl */`
   #ifndef SHADOW
   // something as big as a house must not stand between you and the street: a round window (vNum.w metres wide) opens in it as you arrive
   if (vNum.w > .01 && (vWorld.y > 2.02 ? length((vRest.xy - vec2(0., 3.9)) * vec2(1., .8)) < vNum.w : vWorld.z > .9 && abs(vWorld.x) < 2.5)) discard;
+  if (overhead()) discard;
   if (vNum.y > .5 && dist > 13.) s.flags = 0.;   // a flock far off would be all outline
-  s.emis = max(s.emis, .13);                     // after dark the lamps pick out whoever is in your way
+  s.emis = max(s.emis, .13 + .16 * smoothstep(.84, .98, uNight));      // after dark the lamps pick out whoever is in your way
   if (vSlot > 2.5 && vSlot < 3.5) s.col = mix(s.col, vec3(.66, .62, .78), .20);        // trousers, a shade lighter than the crowd's: these legs must be seen moving
   int code = int(vCode + .5); vec3 R = vRest;
   if (code == 1) {                               // GLOSS: one crisp highlight
@@ -71,10 +75,10 @@ const SURFACE = /* glsl */`
     s.shade = max(s.shade, .35 * step(.5, fract(vUv.x * 2.)));
   } else if (code == 5) {                        // SCREEN: endless, and never enough
     float r = vUv.y * 5. - uTime * .9 + sin(uTime * 1.7) * .5, blk = step(.18, fract(r)) * step(.12, vUv.x) * step(vUv.x, .3 + .58 * h11(floor(r) + 5.)); s.col = mix(vec3(.80, .97, 1.), vec3(.42, .74, .95), blk * step(fwidth(r), .5)); s.emis = 1.75;
-  } else if (code == 6) {                        // ICING on a wheel of dough whose axle lies along x
+  } else if (code == 6) {                        // ICING on a wheel of dough whose axle lies along x. Chocolate: the pink ones are for picking up
     vec2 h = vec2(R.y - 1.3, R.z); float an = atan(h.y, h.x), rad = length(h), tube = atan(rad - .82, R.x), ice = R.x - .02 + .075 * sin(an * 9.) + .04 * sin(an * 17. + 1.7), pix = fwidth(R.x) + fwidth(rad);
     if (ice > 0. && vUv.y > -.5) {
-      s.col = vec3(.96, .55, .67); s.id += 77.; vec2 q = vec2(an * 5.4, tube * 2.9), c = floor(q); vec2 j = h22(c + 7.) - .5; vec2 l = fract(q) - .5 - j * .42; float a = h12(c) * 6.3; l = mat2(cos(a), sin(a), -sin(a), cos(a)) * l;
+      s.col = vec3(.47, .25, .22); s.id += 77.; vec2 q = vec2(an * 5.4, tube * 2.9), c = floor(q); vec2 j = h22(c + 7.) - .5; vec2 l = fract(q) - .5 - j * .42; float a = h12(c) * 6.3; l = mat2(cos(a), sin(a), -sin(a), cos(a)) * l;
       if (length(vec2(max(abs(l.x) - .17, 0.), l.y)) < .075 + pix * .5 && pix < .10) { s.col = swatch(15., h12(c + 31.)); s.id += pix < .035 ? 11. + 7. * h12(c + 2.) : 0.; }
     }
   } else if (code == 7) {                        // DRUM: the band is called after what keeps it going
@@ -96,17 +100,20 @@ const SURFACE = /* glsl */`
   } else if (code == 13) {                       // WEAVE: upholstery with opinions
     vec2 g = vec2(R.x + R.z * .5, R.y + R.z * .8) / .24; vec2 f = fract(g + vec2(.5 * mod(floor(g.y), 2.), 0.)) - .5; float d = length(f), px = fwidth(g.x); s.col = mix(s.col, mix(s.col, vec3(1., .96, .86), .72), (1. - smoothstep(.16, .16 + px + .01, d)) * (1. - smoothstep(.3, .7, px)));
   } else if (code == 14) {                       // PIGEON: grey, mostly; every flock has a white one
-    float k = fract(vInst.x * 7.77); vec3 c = k > .88 ? vec3(1., .97, .94) : k > .74 ? vec3(.88, .68, .58) : mix(vec3(.68, .72, .88), vec3(.85, .87, .97), fract(k * 9.)); s.col *= c;
+    float k = fract(vInst.x * 7.77); vec3 c = k > .88 ? vec3(1., .97, .94) : k > .74 ? vec3(.88, .68, .58) : mix(vec3(.80, .84, .97), vec3(.94, .95, 1.), fract(k * 9.)); s.col *= c;
   }
   #endif
 `;
 
 export function folkInk(sheet) {
-  const uniforms = { uJoints: { value: sheet.texture }, uPx: { value: .001 } }, o = { uniforms, vdecl: VDECL, local: LOCAL, fdecl: FDECL };
+  const uniforms = { uJoints: { value: sheet.texture }, uPx: { value: .001 }, uMe: { value: 0 } }, o = { uniforms, vdecl: VDECL, local: LOCAL, fdecl: FDECL };
   return {
     uniforms,
     solid: ink({ ...o, name: 'folk', flags: FLAG.BOLD, surface: SURFACE }),
     clear: ink({ ...o, name: 'folk-clear', blended: true, side: 2, surface: /* glsl */`
+      #ifndef SHADOW
+      if (overhead()) discard;
+      #endif
       if (int(vCode + .5) == ${PRINT.SKY}) {       // window pane: a piece of sky with a few strokes of light on it
         vec3 r = reflect(-V, vec3(0., 0., 1.)); s.col = airColor(normalize(vec3(r.x, abs(r.y) + .25, -abs(r.z)))); s.emis = 2.; s.alpha = .30;
         float d = (vRest.x * .8 + vRest.y) + vWorld.z * .10 + vNum.x, g = max(step(abs(fract(d / 1.9) - .5), .045), max(step(abs(fract(d / 1.9) - .60), .012), step(abs(fract(d / 1.9) - .64), .006))); s.alpha = mix(s.alpha, .82, g); s.col = mix(s.col, vec3(1.), g * .8);

@@ -37,7 +37,7 @@ export class Run {
   constructor(o = {}) {
     this.seed = (o.seed ?? 1) >>> 0; this.daily = !!o.daily;
     const rng = this.rng = new Rng(this.seed);
-    this.t = 0; this.s = 0; this.v = 0; this.vBase = speedAt(0); this.beat = 0; this.foot = 0; this.started = false; this.over = false; this.overT = 0;
+    this.t = 0; this.s = 0; this.v = 0; this.vBase = speedAt(0); this.beat = 0; this.foot = 0; this.started = false; this.over = false; this.overT = 0; this.end = 0;
     this.lane = 0; this.x = 0; this.vx = 0; this.ax = 0; this.y = 0; this.vy = 0; this.ay = 0; this.az = 0; this.lean = 0;
     this.path = null; this.air = 0; this.slide = 0; this.fast = false; this.grace = 0; this.stun = 0; this.queue = [];
     this.pose = 'idle'; this.poseT = 0; this.rattle = 0;
@@ -58,6 +58,8 @@ export class Run {
   /** action: 'left' | 'right' | 'jump' | 'slide' */
   press(action) { if (!this.started || this.over) return; this.queue.push({ action, t: this.t }); if (this.queue.length > 3) this.queue.shift(); }
 
+  /** The score: how far the coffee got. The last few steps, with an empty mug, do not count. */
+  get far() { return this.over ? this.end : this.s; }
   get airborne() { return this.y > 0 || this.vy > 0; }
   get sliding() { return this.slide > 0; }
   get cadence() { return this.v / (beatLen(this.s) / 2); }
@@ -124,7 +126,7 @@ export class Run {
     this.coffee.sealed = this.lid > 0 || this.donut > 0;
     this.coffee.step(dt, this.ax, this.ay, this.az, this);
     if (this.over) this.overT += dt;
-    else if (this.coffee.ml <= 0) { this.over = true; this.coffee.ml = 0; this.setPose('empty'); this.emit('empty'); }
+    else if (this.coffee.ml <= 0) { this.over = true; this.end = this.s; this.coffee.ml = 0; this.setPose('empty'); this.emit('empty'); }
   }
 
   _meet(dt) {

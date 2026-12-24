@@ -16,6 +16,7 @@
 //            they can be understood the bot falls behind: difficulty bites through this, as it does in people
 //   sigma    spread of every press around the moment it was meant for; late: how much too late under pressure
 //   lapse    lapses of attention per second (each around 0.6 s); slip: wrong key, or none; misread: takes a row for another
+//            (both up to 2.5 times likelier when rows are less than .9 s apart: people trade accuracy for speed)
 //   greed    how it weighs beans against safety; calm: how much it avoids moving about for nothing
 //   surf     how much of the freedom in a lane change it spends on the coffee: moving when the wave is on its way back
 import { Run, TUNE } from '../js/sim/run.js';
@@ -25,26 +26,26 @@ import { newRow, ask, hop, hopped, aims, FREE, JUMP, SLIDE, WALL, FLOOR } from '
 
 export const SKILLS = {
   novice:  { look: 1.7, depth: 1, think: .62, sigma: .105, late: .05,  lapse: .16,  slip: .070, misread: .075, greed: .7, calm: 0,    surf: 0, tap: .20 },
-  average: { look: 2.2, depth: 2, think: .43, sigma: .075, late: .03,  lapse: .075, slip: .028, misread: .028, greed: .9, calm: .01,  surf: .1, tap: .16 },
-  good:    { look: 2.8, depth: 3, think: .30, sigma: .050, late: .015, lapse: .032, slip: .011, misread: .010, greed: 1,  calm: .03,  surf: .45, tap: .13 },
-  expert:  { look: 3.4, depth: 4, think: .21, sigma: .034, late: .005, lapse: .012, slip: .004, misread: .003, greed: 1,  calm: .05,  surf: .9, tap: .10 },
+  average: { look: 2.2, depth: 2, think: .47, sigma: .075, late: .03,  lapse: .08,  slip: .022, misread: .022, greed: .9, calm: .01,  surf: .05, tap: .16 },
+  good:    { look: 2.8, depth: 3, think: .35, sigma: .052, late: .015, lapse: .045, slip: .012, misread: .011, greed: 1,  calm: .03,  surf: .3, tap: .13 },
+  expert:  { look: 3.4, depth: 4, think: .24, sigma: .036, late: .006, lapse: .018, slip: .004, misread: .003, greed: 1,  calm: .05,  surf: .8, tap: .10 },
   perfect: { look: 9,   depth: 5, think: 0,   sigma: 0,    late: 0,    lapse: 0,    slip: 0,    misread: 0,    greed: 0,  calm: .001, surf: 0, tap: .12 },
 };
 SKILLS.wander = { ...SKILLS.perfect, wander: true };
 const WORTH = { bean: .026, pot: 1.6, lid: .8, donut: 1 };             // in crashes
 
 export class Bot {
-  constructor(run, skill, seed = 1) { this.run = run; this.k = skill; this.rng = new Rng(seed * 7919 + 13); this.seen = new Map(); this.keys = []; this.busy = 0; this.away = 0; this.goal = null; this.lastKey = -9; this.who = { sigma: Math.max(.03, skill.sigma), slip: skill.slip, gap: skill.tap, react: .28, rest: 0 }; }
+  constructor(run, skill, seed = 1) { this.run = run; this.k = skill; this.rng = new Rng(seed * 7919 + 13); this.seen = new Map(); this.keys = []; this.busy = 0; this.away = 0; this.goal = null; this.lastKey = -9; this.rush = 1; this.who = { sigma: Math.max(.03, skill.sigma), slip: skill.slip, gap: skill.tap, react: .28, rest: .02, late: 0 }; }
 
   step(dt) {
     const r = this.run, k = this.k, R = this.rng; if (!r.started || r.over) return;
     // presses that were prepared come out by themselves, a little off
-    while (this.keys.length && r.s >= this.keys[0].s) { const key = this.keys.shift(); let a = key.a; if (k.slip && R.chance(k.slip)) a = R.pick([null, 'left', 'right', 'jump', 'slide']); if (a) { r.press(a); this.lastKey = r.t; } this.acted = true; }
+    while (this.keys.length && r.s >= this.keys[0].s) { const key = this.keys.shift(); let a = key.a; if (k.slip && R.chance(k.slip * this.rush)) a = R.pick([null, 'left', 'right', 'jump', 'slide']); if (a) { r.press(a); this.lastKey = r.t; } this.acted = true; }
     if (this.away > 0) { this.away -= dt; return; } if (k.lapse && R.chance(k.lapse * dt)) { this.away = .25 + .35 * -Math.log(1 - R.next()); return; }
     const rows = this._rows(); let fresh = false;
     // take in the next row that is not understood yet
-    const next = rows.find(q => !this.seen.has(q.s)); if (next && (next.s - r.s) / r.v < k.look) { this.busy += dt; if (this.busy >= k.think * (.7 + .3 * next.enc.length)) { this.busy = 0; this.seen.set(next.s, this._read(next)); fresh = true; } }
-    if (!this.goal || r.s > this.goal.s || (!this.keys.length && r.s > this.goal.s - .13 * r.v) || (!this.acted && this.goal.s > r.s + .15 * r.v && (fresh || Math.abs(r.v / this.pace - 1) > .04))) this._plan(rows.filter(q => this.seen.has(q.s)));
+    const next = rows.find(q => !this.seen.has(q.s)); if (next && (next.s - r.s) / r.v < k.look) { this.busy += dt; if (this.busy >= k.think * (.7 + .3 * next.enc.length)) { this.busy = 0; const i = rows.indexOf(next), t = (next.s - (i ? rows[i - 1].s : r.s)) / r.v; this.rush = 1 + 1.5 * clamp((.9 - t) / .4); this.seen.set(next.s, this._read(next)); fresh = true; } }
+    if (!this.goal || r.s > this.goal.s || (!this.keys.length && r.s > this.goal.s - .13 * r.v) || (!this.acted && this.goal.s > r.s + .15 * r.v && ((fresh && this.blind) || Math.abs(r.v / this.pace - 1) > .04))) this._plan(rows.filter(q => this.seen.has(q.s)));
   }
   /** Group what stands ahead into rows. */
   _rows() {
@@ -53,7 +54,7 @@ export class Bot {
     for (const e of list) { if (!q || e.at - q.s > .8) { q = newRow(e.at, r.v, 0); out.push(q); } q.enc.push(e); }
     this._r = out; this._at = r.encounters.length; this._id = r.encounters[r.encounters.length - 1]?.id; if (this.seen.size > 40) for (const s of this.seen.keys()) if (s < r.s) this.seen.delete(s); return out;
   }
-  _read(q) { const R = this.rng; return { swap: this.k.misread && R.chance(this.k.misread) ? [R.int(3), R.pick([FREE, FREE, WALL, JUMP, SLIDE])] : null }; }
+  _read(q) { const R = this.rng; return { swap: this.k.misread && R.chance(this.k.misread * this.rush) ? [R.int(3), R.pick([FREE, FREE, WALL, JUMP, SLIDE])] : null }; }
   /** What is beside me at this moment, and am I in the air? */
   _here() {
     const r = this.run, v = Math.max(4, r.v), p = newRow(r.s, v, 0); p.first = .01; let a = r.lane + 1, more = 0; for (const q of r.queue) { if (q.action === 'left') a = Math.max(0, a - 1); else if (q.action === 'right') a = Math.min(2, a + 1); else if (q.action === 'jump') more = TUNE.jumpT; } this.at = a;
@@ -74,7 +75,7 @@ export class Bot {
       back.push(f); V = W;
     }
     let b = a0; for (let c = 0; c < 3; c++) if (V[c] > V[b] + 1e-9) b = c; for (let i = n - 1; i > 0; i--) b = back[i][b]; if (b < 0) b = a0;
-    const q = rows[0]; this.goal = q; if (old?.length && b === this.to) { this.keys = old; return; } this.to = b; this.pace = r.v;        // same plan: do not put it off again
+    const q = rows[0]; this.goal = q; if (old?.length && b === this.to) { this.keys = old; return; } this.to = b; this.pace = r.v; this.blind = n < k.depth;        // same plan: do not put it off again
     if (!hop(p0, a0, q, b, this.who)) { if (q.need[b] === JUMP || q.need[b] === SLIDE) this.keys.push({ a: q.need[b] === JUMP ? 'jump' : 'slide', s: r.s + v * Math.max(.02, q.t - .3) }); for (let c = a0; c !== b; c += Math.sign(b - a0)) this.keys.push({ a: b > a0 ? 'right' : 'left', s: r.s + v * (.03 + .12 * Math.abs(c - a0)) }); this.keys.sort((x, y) => x.s - y.s); return; }
     const hurry = clamp(1.2 - q.t, 0, 1), shift = b === a0 ? 0 : this._when(a0, b, q); let last = Math.max(r.t, this.lastKey + (k.tap || 0) * .8);
     aims((a, t) => { let x = r.t + t + (a === 'left' || a === 'right' ? shift : 0) + (k.sigma ? k.sigma * R.gauss() + k.late * hurry : 0); x = Math.max(x, last); last = x + k.tap * .8; this.keys.push({ a, s: r.s + (x - r.t) * v }); }, k.tap);

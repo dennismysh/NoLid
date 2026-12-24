@@ -27,8 +27,9 @@ const SURFACE = /* glsl */`
     vec2 c = (vec2(h11(n * 1.7 + 1.), h11(n * 2.9 + 5.)) - .5) * vec2(.7, 1.1); float ripple = abs(length(vLocal.xz - c) - q * .42);   // now and then a drop falls from somewhere
     float stroke = step(.80, vnoise(vec2(vLocal.x * 2.6 + vInst.x * 90., vLocal.z * 11. + t * .35)));
     s.col = mix(s.col, PALE, max(.55 * stroke, step(ripple, .012 + .5 * fwidth(vLocal.x)) * (1. - q) * .9)); s.col = mix(s.col, PALE, .7 * step(.25, splash));
+    float late = smoothstep(.84, .98, uNight) * uWet; s.col = mix(s.col, uSkyLow * 1.2 + .10, .60 * late); if (vUv.y > .84) s.col = mix(s.col, PALE, .55 * late);     // the one calm bright patch in a restless road
     float w = max(fwidth(vUv.y), 1e-4), rim = (1. - vUv.y) / w, pen = 1.8 * smoothstep(.22, .06, w);        // far away it is only a gleam: no room for a contour
-    if (rim < pen) { s.col = uInk; s.emis = 0.; } else if (vUv.y > .92 && rim < 5.) s.col = mix(s.col, PALE, .6); if (w > .10) s.flags = 64.;
+    if (rim < pen) { s.col = uInk; s.emis = 0.; } else if (vUv.y > .92 && rim < 5.) s.col = mix(s.col, PALE, .6); s.flags = w > .10 ? 0. : 128.;      // never WET: on a wet road the mirror in the street would swallow it
   } else if (vKind == ${SPLASH}.) { s.col = vec3(.91, .97, .99); s.flags = 128.; s.emis = .3; }
   else {                                     // setts: laid by hand, domed, every one a slightly different grey that is not grey
     s.flags = 0.; vec2 c = vec2(vLocal.x / .205, vLocal.z / .165); float row = floor(c.y), odd = mod(row, 2.) * .5; c.x += odd; vec2 cell = floor(c), f = fract(c) - .5; float px = max(fwidth(c.x), fwidth(c.y));

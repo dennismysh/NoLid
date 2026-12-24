@@ -159,7 +159,7 @@ export const MOTION = /* glsl */`
 
 export const PAINT_DECL = /* glsl */`
 flat in float vPaint, vPart, vArg, vAge; in vec3 vRest;
-uniform sampler2D uAtlas;
+uniform sampler2D uAtlas; uniform vec4 uRun;
 // 0..1 wave with the period of x, sharp when near, soft when far
 float band(float x, float duty){ float w = clamp(fwidth(x) * 1.2, .01, .5); return smoothstep(duty - w, duty + w, abs(fract(x) - .5) * 2.); }
 vec4 sheet(vec2 uv){                         // letters stay crisp up close: the mask is read as a distance
@@ -168,13 +168,18 @@ vec4 sheet(vec2 uv){                         // letters stay crisp up close: the
 float luma(vec3 c){ return dot(c, vec3(.3, .59, .11)); }`;
 
 export const PAINTING = /* glsl */`
+  #ifndef SHADOW
+  // what hung over you must not hang between you and the street a moment later: it opens along your lane as soon as you are through
+  if (vWorld.z > .25 && vWorld.y > 1.02 && abs(vWorld.x - uRun.y) < .88 * smoothstep(.25, .85, vWorld.z)) discard;
+  #endif
+  float late = smoothstep(.84, .98, uNight);
   int paint = int(vPaint + .5); const vec3 PALE = vec3(1., .953, .863), DARK = vec3(.23, .17, .32);
   if (vSlot > .5 && vPart > 0.) s.col = swatch(vSlot, vInst.x * 7.31 + vSlot * .371 + vPart) * vCol;       // parts that need not match
   if (${paint('PRINT')}) {
     vec2 uv = vUv; if (vArg > 1.5) uv.y -= floor(fract(vInst.x * 3.7 + .21) * floor(vArg)) * fract(vArg);    // one of several texts
     s.col = mix(s.col, luma(s.col) > .5 ? DARK : PALE, sheet(uv).r);
   } else if (${paint('CUT')}) { vec4 t = sheet(vUv); if (t.a < .5) discard; s.col = mix(mix(s.col, PALE, t.r), uInk, t.g * .8); }
-  else if (${paint('STRIPE')}) { float x = (vRest.x + vRest.y) / (vArg > 2. ? vArg / 8. : vArg), b = band(x, .5); s.col = mix(s.col, PALE, b); if (fwidth(x) < .18) s.id += 41. * step(.5, b); }
+  else if (${paint('STRIPE')}) { float x = (vRest.x + vRest.y) / (vArg > 2. ? vArg / 8. : vArg), b = band(x, .5); s.col = mix(s.col, PALE, b); s.emis = max(s.emis, .60 * b * late); if (fwidth(x) < .18) s.id += 41. * step(.5, b); }      // the pale stripes are reflective tape
   else if (${paint('CHECK')}) {
     vec2 c = vec2(abs(vNrm.x) > .6 ? vRest.z : vRest.x, vRest.y) / .11; float f = max(fwidth(c.x), fwidth(c.y)), k = mod(floor(c.x) + floor(c.y), 2.); s.col = mix(mix(DARK, PALE, k), mix(DARK, PALE, .5), smoothstep(.3, .8, f)); if (f < .25) s.id += 29. * k;
   } else if (${paint('LAMP')}) {
@@ -198,6 +203,7 @@ export const PAINTING = /* glsl */`
   } else if (${paint('SLATS')}) { float y = vRest.y / vArg, f = fract(y), px = fwidth(y); s.col *= .96 + .08 * h11(floor(y) + vInst.x * 50.); if (px < .5) { float k = step(f, .16); s.col = mix(s.col, s.col * vec3(.50, .40, .48), k); if (px < .12) s.id += 23. * floor(y) + 3. * k; } }
   else if (${paint('FRUIT')}) { s.col = mix(s.col, s.col * vec3(1.02, 1.16, 1.25), vPart); s.col = mix(s.col, PALE, .75 * smoothstep(.94, .97, dot(s.n, normalize(vec3(.35, .75, .55))))); }
   else if (${paint('THIN')}) s.flags = 0.;
+  s.emis = max(s.emis, .27 * late);                                  // after dark every hazard has a lamp of its own, or it would take the colour of the street
   s.col *= 1. + .24 * max(s.n.z, 0.) * (1. - .5 * uNight);           // the road throws some light back at whatever faces you: you mostly see these against the sun
 `;
 

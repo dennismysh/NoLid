@@ -72,6 +72,9 @@ const PAINT = /* glsl */`
     s.flags = 64.; s.shade = 0.; vec2 u = vUv - .5; float w = max(fwidth(vUv.x), fwidth(vUv.y));
     if (${is('PIT')}) { float r = max(abs(u.x), abs(u.y)); if (r > .43) { s.col = vec3(.80, .74, .74); s.id += 4.; } else { float g = fract(length(u) * 15.); if (g > .52 && w < .05 && length(u) > .13) { s.col = vec3(.55, .52, .62); s.id += 8.; } } }
   }
+  #ifdef SHADOW
+  s.alpha = mix(1., .42, smoothstep(3.6, 5.4, vRest.y));                     // what hangs high throws a soft shadow: a dark blot on the road must not look like a hole in it
+  #endif
 `;
 const FAR = `if (dist > 52.) s.id = 1. + floor(vInst.x * 199.);`;              // far away a thing is one shape
 

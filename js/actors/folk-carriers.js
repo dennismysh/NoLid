@@ -30,7 +30,7 @@ const sofa = {
     J.zeds = [0, 1].map(() => { const j = k.joint([0, 0, 0], J.sofa); k.tiny(() => k.paint('#fffaf0', { emis: 1.6 }).slab(ZED, .16)); return j; });
     return J;
   },
-  enter(a) { a.m = { tip: new Spring(2.2, .2), shh: a.rnd(2) < .5 ? 0 : 1 }; },
+  enter(a) { a.p.num[6] = 1; a.m = { tip: new Spring(2.2, .2), shh: a.rnd(2) < .5 ? 0 : 1 }; },
   pose(a, run, dt) {
     const { p, J, m } = a, t = a.hit, hurt = t >= 0, b = a.beat, after = pulse(a.near, .02, 1.7); if (a.bump) m.tip.kick(1.3 * a.dir);
     // it only ever sways upward: the edge you slide under stays where it is
@@ -54,7 +54,7 @@ const glass = {
     k.mirror(() => { k.box([.035, 1.36, .035], { at: [W / 2 - .018, 1.80, 0], one: true }); k.paint('#d9a56b').box([.20, .20, .09], { at: [W / 2 - .09, 2.40, 0], one: true }).paint('#dff3f7', { emis: .4 }); }); k.soft();
     k.on(J.crew[0].armR + 1).paint('#ff9d6e').ball([.10, .05, .085], { at: [-.205, .80, .02], seg: 8, rings: 5 }); return J;
   },
-  enter(a) { a.m = { ring: new Spring(4.6, .055), fear: 0 }; },
+  enter(a) { a.p.num[6] = 1; a.m = { ring: new Spring(4.6, .055), fear: 0 }; },
   pose(a, run, dt) {
     const { p, J, m } = a, t = a.hit, hurt = t >= 0, b = a.beat, after = pulse(a.near, .02, 1.6); if (a.bump) m.ring.kick(-7.5); else if (a.near >= 0 && a.near <= dt * 1.5) m.ring.kick(-.9);
     p.num[0] = m.ring.step(dt, 0); p.num[4] = a.seed * 3; const up = toss(t, .66, .70), sway = .010 * (1 + Math.sin(b * PI)); p.turn(J.pane, 0, 0, 0, 0, up + sway, 0); const scared = hurt ? smooth(0, .08, t) * (1 - smooth(.85, 1.15, t)) : 0, phew = hurt ? smooth(1.0, 1.3, t) * (1 - smooth(2, 2.4, t)) : 0;
@@ -74,13 +74,13 @@ const ladder = {
   build(k) {
     const J = {}; J.crew = k.joint([0, 0, 0], 0); const q = J.man = figure(k, { wear: 'overalls', top: '#fff6e6', bottom: '#f6efdf', hat: 'paper', hair: 'short', shoe: '#f6efdf', moustache: true, build: [1.04, 1.06] }); k.parent[q.hips] = J.crew;
     k.tiny(() => { k.on(q.chest); for (const [x, y, z, r, c] of [[.07, 1.02, .175, .028, '#e8604c'], [-.09, 1.16, .165, .020, '#2f8f86'], [.02, 1.10, .180, .016, '#f2c14e']]) k.paint(c).ball([r, r * 1.3, .01], { at: [x, y, z], seg: 6, rings: 3 }); });
-    J.ladder = k.joint([0, 1.12, 0], J.crew); const L = 4.45, X = -1.24, wood = '#f5b95c'; k.paint(wood); for (const y of [1.152, 1.515]) k.box([L, .066, .055], { at: [X, y, .19] }); k.paint('#e09a3e'); for (let i = 0; i < 14; i++) k.box([.045, .30, .036], { at: [X + (i - 6.5) * .318, 1.334, .19], one: true });
+    J.ladder = k.joint([0, 1.12, 0], J.crew); const L = 4.45, X = -1.24, wood = '#f5b95c'; k.paint(wood, { emis: 1.3 }).box([L, .09, .055], { at: [X, 1.515, .19] }).print(PRINT.TAPE).paint('#ffffff', { emis: 1.4 }).box([L, .12, .06], { at: [X, 1.18, .19], one: true }).print(0); k.paint('#e09a3e', { emis: 1.25 }); for (let i = 0; i < 11; i++) k.box([.055, .26, .036], { at: [X + (i - 5) * .41, 1.355, .19], one: true });
     k.tiny(() => { for (const [x, y, c] of [[-2.2, 1.152, '#e8604c'], [-.9, 1.515, '#2f8f86'], [.35, 1.152, '#7a6bb0'], [-2.9, 1.515, '#fff6e6']]) k.paint(c).box([.15, .069, .058], { at: [x, y, .19], one: true }); });
     J.rag = k.joint([-3.36, 1.55, .19], J.ladder); k.paint('#e8463c', { emis: .4 }).slab([[-.11, 0], [-.16, -.36], [-.02, -.30], [.10, -.37], [.09, 0]], .02, { at: [-3.36, 1.56, .23] });
     J.bird = k.joint([-2.55, 1.548, .19], J.ladder); pigeonShape(k, -2.55, 1.548, .19);
     J.pot = k.joint([0, 0, 0], J.crew); k.paint('#dfe6ee').cyl(.115, .13, .23, { at: [0, -.30, 0], seg: 11 }); k.paint('#ffffff', { slot: SLOT.UMBRELLA }).cyl(.137, .133, .06, { at: [0, -.19, 0], seg: 11 }); k.tiny(() => k.paint('#3a3550').torus(.125, .008, { at: [0, -.18, 0], rot: [PI / 2, 0, 0], arc: PI, seg: 8, tube: 4, scale: [1, 1, 1.5] })); return J;
   },
-  enter(a) { a.m = { o: Math.sign(a.e.lane) || 1, face: a.rnd(1) < .5 ? 1 : -1, ph: a.rnd(2), turn: 0, bird: new Spring(3, .2), pot: new Spring(1.4, .12) }; },
+  enter(a) { a.p.num[6] = a.p.num[5] = 1; a.m = { o: Math.sign(a.e.lane) || 1, face: a.rnd(1) < .5 ? 1 : -1, ph: a.rnd(2), turn: 0, bird: new Spring(3, .2), pot: new Spring(1.4, .12) }; },
   pose(a, run, dt) {
     const { p, J, m } = a, o = m.o, q = J.man, t = a.hit, hurt = t >= 0, b = a.beat, dir = Math.abs(a.vx) > .3 && !hurt ? Math.sign(a.vx) : 0; if (dir) m.face = dir; if (a.bump) { m.bird.kick(9); m.pot.kick(6); }
     // coming up to you he only dithers; once you are past he turns to see who that was, and so does the ladder
@@ -132,9 +132,9 @@ const drone = {
     const J = {}; J.body = k.joint([0, 1.70, 0], 0); k.paint('#ffffff', { slot: SLOT.UMBRELLA, fade: [.86, 1.05], emis: .2 }).rbox([.54, .20, .42], .08, { at: [0, 1.80, 0], seg: 2 }); k.paint('#fff6e6').rbox([.34, .07, .28], .03, { at: [0, 1.91, 0], seg: 1 });
     k.paint('#5a5480'); for (const [x, z] of ROTORS) k.tube([[x * .45, 1.82, z * .5], [x * .8, 1.87, z * .85], [x, 1.88, z]], .030, { seg: 3, sides: 6 }).cyl(.045, .035, .09, { at: [x, 1.915, z], seg: 8 }); k.paint('#ffffff', { slot: SLOT.UMBRELLA, emis: .2 }); for (const [x, z] of ROTORS) k.torus(.236, .020, { at: [x, 1.945, z], seg: 16, tube: 4 }); k.clear(() => { k.paint('#eef2ff'); for (const [x, z] of ROTORS) k.mat([.50, .50], { at: [x, 1.965, z] }); });
     k.paint('#2f3350').ball([.105, .085, .06], { at: [0, 1.79, .205], seg: 11, rings: 7 }); k.tiny(() => { k.mirror(s => k.paint(s > 0 ? '#5dffb0' : '#ff5a4d', { emis: 1.9 }).ball(.032, { at: [.47, 1.845, .285], seg: 6, rings: 4 })); J.calm = k.maybe(() => k.paint('#8ff0ff', { emis: 1.8 }).ball([.052, .052, .03], { at: [0, 1.795, .250], seg: 9, rings: 5 })); J.cross = k.maybe(() => k.paint('#ff6a55', { emis: 1.8 }).ball([.052, .022, .03], { at: [0, 1.795, .250], seg: 9, rings: 5 })); });
-    J.box = k.joint([0, 1.72, 0], J.body); k.paint('#e2aa6c', { fade: [.94, 1.02] }).box([1.02, .41, .52], { at: [0, 1.365, 0] }); k.paint('#fff1cf').box([.13, .416, .526], { at: [.12, 1.365, 0], one: true }).box([1.026, .055, .526], { at: [0, 1.188, 0], one: true }); k.tiny(() => { k.paint('#fffaf0').box([.24, .15, .01], { at: [-.24, 1.40, .264], one: true }).paint('#e8504a').box([.045, .10, .01], { at: [.36, 1.42, .264], one: true }).slab([[-.075, 0], [.075, 0], [0, .09]], 0, { at: [.36, 1.45, .266] }); k.paint('#5a5480').mirror(() => k.box([.03, .17, .03], { at: [.22, 1.64, 0], rot: [0, 0, .25], one: true })); }); return J;
+    J.box = k.joint([0, 1.72, 0], J.body); k.paint('#ffc67a', { fade: [.94, 1.02], emis: 1.42 }).box([1.02, .41, .52], { at: [0, 1.365, 0] }); k.paint('#fff1cf').box([.13, .416, .526], { at: [.12, 1.365, 0], one: true }); k.print(PRINT.TAPE).paint('#ffffff', { emis: 1.45 }).box([1.03, .13, .53], { at: [0, 1.225, 0], one: true }).print(0); k.tiny(() => { k.paint('#fffaf0').box([.24, .15, .01], { at: [-.24, 1.40, .264], one: true }).paint('#e8504a').box([.045, .10, .01], { at: [.36, 1.42, .264], one: true }).slab([[-.075, 0], [.075, 0], [0, .09]], 0, { at: [.36, 1.45, .266] }); k.paint('#5a5480').mirror(() => k.box([.03, .17, .03], { at: [.22, 1.64, 0], rot: [0, 0, .25], one: true })); }); return J;
   },
-  enter(a) { a.m = { roll: new Spring(2.1, .16), swing: new Spring(1.4, .14) }; },
+  enter(a) { a.p.num[6] = 1; a.m = { roll: new Spring(2.1, .16), swing: new Spring(1.4, .14) }; },
   pose(a, run, dt) {
     const { p, J, m } = a, t = a.hit, hurt = t >= 0, b = a.beat, after = pulse(a.near, 0, 1.5), cross = hurt && t < 1.6; if (a.bump) { m.roll.kick(9 * a.dir); m.swing.kick(6); } const roll = m.roll.step(dt, 0), swing = m.swing.step(dt, 0), pitch = clamp(a.speed * .022, 0, .16);
     p.show(J.calm, !cross && frac(b / 4) > .05); p.show(J.cross, cross); a.ry = a.e.face + (hurt ? a.dir * TAU * out(t / .9) : after * eye(a, 0) * .8) + .10 * Math.sin(b * PI / 2) * (hurt ? 0 : 1);

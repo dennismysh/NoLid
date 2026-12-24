@@ -13,15 +13,16 @@ export class Receipt {
     this.root = root; this.on = on; this.say = say;
     root.insertAdjacentHTML('beforeend', `<section class="over" aria-label="Receipt" hidden>
       <div class="slip"><svg class="sheet" aria-hidden="true"><path class="sh-cast"/><path class="sh-fill"/><path class="sh-curl"/><path class="sh-line"/></svg><div class="print"></div></div>
-      <div class="acts"><button type="button" class="main again">Run again</button><button type="button" class="quiet other"></button><button type="button" class="quiet copy"><span>Copy result</span></button></div>
-      <textarea class="manual" readonly rows="3" aria-label="Your result, ready to copy" hidden></textarea>
+      <div class="acts"><button type="button" class="main again">Run again</button><button type="button" class="quiet other"></button><button type="button" class="quiet copy"><span>Copy result</span></button><textarea class="manual" readonly rows="3" aria-label="Your result, ready to copy" hidden></textarea></div>
     </section>`);
     const q = s => this.el.querySelector(s); this.el = root.querySelector('.over'); this.slip = q('.slip'); this.print = q('.print'); this.acts = q('.acts'); this.again = q('.again'); this.other = q('.other'); this.copyB = q('.copy'); this.manual = q('.manual');
     drawBox(this.again, { seed: 12 });
     this.again.addEventListener('click', () => on.start({ daily: this.daily }));
     this.other.addEventListener('click', () => on.start({ daily: !this.daily }));
     this.copyB.addEventListener('click', () => this.copy());
-    addEventListener('resize', () => { if (!this.el.hidden) this.fit(); });
+    // its own size, not the window's event: inside a viewer the page can change size without one
+    new ResizeObserver(() => { if (!this.el.hidden && this.room !== innerWidth + 'x' + innerHeight) this.fit(); }).observe(this.el);
+    document.fonts?.load?.('19px "Nolid Till"').catch(() => {});      // or the first bill would be measured in some other type
   }
 
   open(data, { secs, still, keys }) {
@@ -37,6 +38,7 @@ export class Receipt {
 
   /** Fill in as much of the bill as this screen has room for. The sums are right whatever is folded away. */
   fit() {
+    this.room = innerWidth + 'x' + innerHeight;
     const tries = [[8, ''], [7, ''], [6, ''], [6, 'snug'], [5, 'snug'], [4, 'snug'], [4, 'snug tight'], [3, 'snug tight'], [2, 'snug tight']];
     for (const [room, size] of tries) { this.el.dataset.size = size; this.fill(room); if (this.slip.offsetHeight <= innerHeight - 14) break; }
     const w = this.slip.offsetWidth, h = this.slip.offsetHeight + 60, { edge, sheet } = slipPath(w, h, this.bill.seed), q = s => this.slip.querySelector(s);

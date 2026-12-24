@@ -15,6 +15,7 @@
 //   · if in every matrix every row that starts from an open lane has an entry with a comfortable window, then
 //     no lane is ever a dead end: whatever you did so far, there is a way on. By induction, for ever.
 import { LANE } from '../config.js';
+import { clamp } from '../core/rng.js';
 import { TUNE } from './run.js';                    // (a circular import, so TUNE is only touched inside functions)
 
 export const FREE = 0, JUMP = 1, SLIDE = 2, WALL = 3;
@@ -23,7 +24,8 @@ export const PERSON = {                             // whose hands we have in mi
   slip: .012,                                       // and now and then a finger does something else entirely
   gap: .12,                                         // two presses cannot be closer together than this
   react: .28,                                       // from seeing to pressing
-  rest: .06,                                        // feet on the ground between two jumps
+  rest: .05,                                        // feet on the ground between two jumps …
+  late: .06,                                        // … even if the first of them came this much too late
 };
 export const FLOOR = .17;                           // seconds: the tightest window the city may ever *force* on you
 
@@ -107,7 +109,7 @@ export function hop(p, a, q, b, who = PERSON) {
   H.width = best; if (best <= 0) return 0;
   const o = H.order; let P = 1;
   for (let i = 0; i < n; i++) { let w = L[o[i]] - E[o[i]]; for (let j = 0; j < n; j++) if (j !== i) w = Math.min(w, j > i ? L[o[j]] - E[o[i]] - (j - i) * who.gap : L[o[i]] - E[o[j]] - (i - j) * who.gap); P *= inside(w, who.sigma) * (1 - who.slip); }
-  if (need === JUMP) { aims((act, t) => { if (act === 'jump') H.land = Math.max(t, p.land[a]) + T.jumpT - D; }, who.gap); }       // busy hands jump late, and land late
+  if (need === JUMP) { const late = clamp(best / 2 - .06, 0, who.late); aims((act, t) => { if (act === 'jump') H.land = Math.max(t + late, p.land[a]) + T.jumpT - D; }, who.gap); }   // busy hands jump late, and land late
   return H.p = P;
 }
 

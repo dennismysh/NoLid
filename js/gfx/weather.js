@@ -80,7 +80,7 @@ export const gustMesh = rng => {
   return swarm('gust', { pos, idx }, random(rng, 5, i => i), `out float vA;
   vec3 path(float u){ float dir = uGust.y, big = step(iR.w, 1.5), r = (.5 + .35 * iR.x) * big, turn = 6.2832 * smoothstep(.0, 1., (u - .52) / .22), off = iR.w * 1.1; return vec3(dir * (-9. + 18. * u + r * 1.35 * sin(turn)), 1.0 + iR.w * .62 + .3 * sin(u * 7. + iR.y * 6.) + r * (1. - cos(turn)), -uGust.w - off + 1.5 * sin(u * 3. + iR.z * 6.)); }
   void main(){ float u = position.y, head = uGust.x * 1.75 - iR.w * .09, e = .012; gl_Position = stroke(path(u), path(u + e), position.x, 0., 1.5 * sin(PI * clamp(u, .02, .98)), 1.); vA = smoothstep(head - .62, head - .28, u) * smoothstep(head, head - .03, u) * uGust.z; }`,
-  `in float vA; void main(){ if (vA < .01) discard; oCol = vec4(mix(uSkyLow, vec3(1.), .6), vA * .7); oGeo = vec4(0.); }`, { order: 14 });
+  `in float vA; void main(){ if (vA < .01) discard; oCol = vec4(mix(uSkyLow, vec3(1.), .6), vA * mix(.60, .30, uNight)); oGeo = vec4(0.); }`, { order: 14 });
 };
 
 /** Lightning, a long way off: a jagged line on the sky with one fork. */

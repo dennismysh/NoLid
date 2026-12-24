@@ -14,7 +14,7 @@ const SHOTS = {
 };
 export class Camera {
   constructor(engine) { this.e = engine; this.shot = 'title'; this.k = 1; this.from = null; this.p = new THREE.Vector3(...SHOTS.title.p); this.t = new THREE.Vector3(...SHOTS.title.t); this.f = 0; this.x = 0; this.shake = 0; this.dip = 0; this.dipV = 0; this.low = 0; this.roll = 0; this.calm = false; this.T = 1.5; this._P = new THREE.Vector3(); this._T = new THREE.Vector3(); }
-  cut(name) { this.shot = name; this.k = 1; this.from = null; }
+  cut(name) { this.shot = name; this.k = 1; this.from = null; this.x = this.shake = this.dip = this.dipV = this.low = this.roll = 0; }   // nothing of the last run comes along
   to(name, secs = 1.5) { this.from = { p: this.p.clone(), t: this.t.clone(), f: this.f }; this.shot = name; this.k = 0; this.T = secs; }
   hit(a) { this.shake = Math.min(1, this.shake + a); }
   bob(a) { this.dipV += a * 38; }                  // a push on a spring, never a jump

@@ -29,7 +29,7 @@ function poseGoose(p, G, x, y, z, ry, roll, pitch, neck, look, jaw, open, flap, 
 // ---- goose: you do not get past it; you get away from it -----------------------------------------------------
 const goose = {
   max: 6, give: { half: .30, time: .24, push: .5 }, build: goose1,
-  enter(a) { a.m = { ph: a.rnd(1), chase: 0, s0: 0, x: 0, yaw: a.ry, rage: new Spring(2.4, .25) }; },
+  enter(a) { a.p.num[5] = 1; a.m = { ph: a.rnd(1), chase: 0, s0: 0, x: 0, yaw: a.ry, rage: new Spring(2.4, .25) }; },
   encore: (a, run) => a.m.chase > 0 && a.s > run.s - 7,
   pose(a, run, dt) {
     const { p, J: G, m } = a, t = a.hit, hurt = t >= 0, b = a.beat, on = Math.exp(-4.5 * frac(b)); if (a.bump) m.rage.kick(9); const rage = m.rage.step(dt, 0);
@@ -44,7 +44,7 @@ const goose = {
 const FORMATION = [[-1.12, -.30], [-.39, .30], [.39, .30], [1.12, -.30]];
 const geese = {
   max: 4, build: k => FORMATION.map(() => goose1(k)),
-  enter(a) { a.m = { rx: 0 }; },
+  enter(a) { a.p.num[5] = 1; a.m = { rx: 0 }; },
   pose(a, run, dt) {
     const { p, J, m } = a, t = a.hit, hurt = t >= 0, ph = run.beat * 2, w = ph * TAU, snap = a.near >= 0 && a.near < 1.1 ? clamp(a.near * 9) : 0; if (a.bump) m.rx = run.x - a.hx; const gone = hurt ? a.hv * .16 * (1 - Math.exp(-t / .2)) : 0; a.ry = 0;
     for (let i = 0; i < 4; i++) {
@@ -59,14 +59,14 @@ const geese = {
 const pigeons = {
   max: 90, flock: true,
   build(k) {
-    k.print(PRINT.PIGEON).paint('#ffffff').ball([.066, .060, .118], { at: [0, .115, -.005], rot: [-.22, 0, 0], seg: 8, rings: 5 }).paint('#d6d6e6').slab([[-.035, 0], [.035, 0], [.055, .12], [-.055, .12]], .016, { at: [0, .10, -.10], rot: [-PI / 2 + .12, 0, 0] });
+    k.print(PRINT.PIGEON).paint('#ffffff', { emis: 1.36 }).ball([.066, .060, .118], { at: [0, .115, -.005], rot: [-.22, 0, 0], seg: 8, rings: 5 }).paint('#d6d6e6').slab([[-.035, 0], [.035, 0], [.055, .12], [-.055, .12]], .016, { at: [0, .10, -.10], rot: [-PI / 2 + .12, 0, 0] });
     k.paint('#c4e2d4').cyl(.052, .034, .085, { at: [0, .178, .078], rot: [.35, 0, 0], seg: 7, open: true }); k.paint('#ffffff').ball([.038, .037, .043], { at: [0, .222, .098], seg: 7, rings: 4 }); k.print(0);
     k.tiny(() => { k.paint('#f7c9a6').cyl(.014, .003, .046, { at: [0, .216, .152], rot: [PI / 2, 0, 0], seg: 4, open: true }).paint('#e8604c').mirror(() => k.box([.014, .065, .014], { at: [.026, .033, .01], one: true, skip: 'py ny' }).slab([[-.014, 0], [.014, 0], [0, .05]], 0, { at: [.026, .008, .0], rot: [-PI / 2, 0, PI] })); });
     k.soft(WARP.FLAP, 1).print(PRINT.PIGEON).paint('#f1f1fa').mirror(() => k.slab([[.035, -.085], [.13, -.135], [.21, -.125], [.31, -.055], [.27, .055], [.16, .085], [.035, .07]], .014, { at: [0, .145, 0], rot: [PI / 2, 0, 0] })); k.print(0).soft(); return {};
   },
   enter(a) {
     const n = 14, cast = a.set.cast, r = i => a.rnd(20 + i); a.m = { t: -1, birds: [] };
-    for (let i = 0; i < n; i++) { const x = ((i % 5 + .15 + .7 * r(i)) / 5 - .5) * 3.0, z = ((Math.floor(i / 5) + .15 + .7 * r(i + 40)) / 3 - .5) * 1.75, ry = r(i + 80) * TAU; a.m.birds.push({ x, z, ry, k: r(i + 120), q: r(i + 160), side: 1, h: cast.add({ s: a.e.s - z, x: a.e.x + x, ry, scale: 1.52, seed: r(i + 200) }) }); }
+    for (let i = 0; i < n; i++) { const x = ((i % 5 + .15 + .7 * r(i)) / 5 - .5) * 3.0, z = ((Math.floor(i / 5) + .15 + .7 * r(i + 40)) / 3 - .5) * 1.75, ry = r(i + 80) * TAU; a.m.birds.push({ x, z, ry, k: r(i + 120), q: r(i + 160), side: 1, h: cast.add({ s: a.e.s - z, x: a.e.x + x, ry, scale: 1.7, seed: r(i + 200) }) }); }
   },
   leave(a) { for (const b of a.m.birds) a.set.cast.remove(b.h); },
   encore: a => a.m.t >= 0 && a.m.t < 2.4,

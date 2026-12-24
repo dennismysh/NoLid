@@ -1,0 +1,93 @@
+<!doctype html><meta charset="utf-8"><title>No Lid: the critic's light table</title>
+<!-- The real game in a frame, its pictures laid out as contact sheets. Drive it from tools/shot.mjs:
+     __kinds({ kinds: 'hydrant,trash' | 'all', s: 360, at: [45, 20], from, to, scene, cols })   what a player sees coming, one kind at a time
+     __boxes({ kinds, from, to })                                                       front and side at the moment you meet, with the hit box in red
+     __crowd({ seeds: [5, 6], at: [400, 900], frames: 2 })                              whole phone screens from runs played by the expert bot
+     __pass({ kinds, u: [.6, -.4, -1, -2], crash: false })                               sliding under (or crashing into) something: what does it hide?
+     __strip({ seed: 5, s: 900, frames: 8, gap: .25 })                                  one run, frame after frame
+     All return a promise; the sheet covers the page when it is done. -->
+<style>html,body{margin:0;background:#fff}iframe{position:absolute;left:0;top:0;width:390px;height:700px;border:0}#out{position:absolute;left:0;top:0;z-index:2;display:block}</style>
+<iframe id="phone" src="../index.html?dev&seed=5&q=2"></iframe><canvas id="out"></canvas>
+<script type="module">
+const phone = document.getElementById('phone'), out = document.getElementById('out'), g2 = out.getContext('2d'), sleep = ms => new Promise(r => setTimeout(r, ms));
+let W, game, engine, U, K, sim, pace, V3;
+const boot = async () => {
+  for (;;) { W = phone.contentWindow; if (W.__failed) throw new Error(W.__failed); if (W.__ready) break; await sleep(50); }
+  const load = p => W.eval(`import('${p}')`);                                      // in the game's own world, so that it is the same module
+  sim = await load('/js/sim/run.js'); K = (await load('/js/sim/kinds.js')).KINDS; pace = await load('/js/sim/pace.js'); U = (await load('/js/gfx/material.js')).U; V3 = (await load('/vendor/three.min.js')).Vector3;
+  game = W.game; engine = game.engine; game.settings.calm = false;
+  for (let i = 0; i < 60; i++) game.show(1 / 60, 1 / 60);                          // lets the folk finish building themselves
+};
+const canvas = (w, h) => { out.width = w; out.height = h; out.style.width = w + 'px'; g2.fillStyle = '#fff'; g2.fillRect(0, 0, w, h); };
+const label = (text, x, y) => { g2.font = '600 13px system-ui,sans-serif'; const w = g2.measureText(text).width + 8; g2.fillStyle = '#fff'; g2.fillRect(x, y, w, 17); g2.fillStyle = '#000'; g2.fillText(text, x + 4, y + 13); };
+/** Street metres (x, height, metres ahead) → CSS pixels of the phone, with the bend of the street. */
+const project = (x, y, ahead) => { const d = Math.max(0, ahead - 4), v = new V3(x + U.uBend.value.x * d * d, y - U.uBend.value.y * d * d, -ahead).project(engine.camera); return [(v.x * .5 + .5) * 390, (.5 - v.y * .5) * 700]; };
+/** A fresh run standing at s, nothing on the street, the director asleep, chase camera. scene: dress every block like this. */
+function stand(s, o = {}) {
+  game.state = 'title'; game.fresh(o.seed ?? 5, false); const r = game.run; r.s = s; r.vBase = pace.speedAt(s); r.director.step = () => {}; if (o.scene) { const b = r.director.block.bind(r.director); r.director.block = n => ({ ...b(n), scene: o.scene }); }
+  r.beat = s / pace.beatLen(s); r.foot = Math.floor(r.beat * 2); for (const w of game.worlds) w.reset(r); r.start(); r.v = r.vBase; r.drain(); game.state = 'play'; game.camera.cut('chase'); game.camera.x = 0; return r;
+}
+const until = (r, s) => { for (let i = 0; r.s < s && i < 4000; i++) game.tick(1 / 30); };
+const names = o => { const all = !o.kinds || o.kinds === 'all' ? Object.keys(K) : o.kinds.split(','); return all.slice(o.from || 0, o.to || 99); };
+/** An encounter as the director would send it. */
+function meet(id, at, i, o = {}) {
+  const k = K[id], m = o.move || k.move[0], lane = o.lane ?? (k.span === 3 ? 0 : k.span === 2 ? [-.5, .5][i % 2] : [0, -1, 1][i % 3]), v = 11;
+  const w = m === 'oncoming' ? { k: .42 } : m === 'away' ? { k: .18 } : m === 'cross' ? { dir: lane > 0 ? 1 : -1, k: .11 } : m === 'drift' ? { lock: 10, pace: 8, legs: [[10, lane ? 0 : 1], [22, lane]] } : {};
+  return sim.encounter({ kind: id, at, lane, m, w, seed: ((i * .618) + .31) % 1 });
+}
+const home = k => Object.entries(k.scene).sort((a, b) => b[1] - a[1])[0][0];
+window.__kinds = async (o = {}) => {
+  const S = o.s || 360, at = o.at || [45, 20], cols = o.cols || 3, list = names(o), H = 200, wide = at.map(u => u > 30 ? 240 : u > 14 ? 300 : 390), cell = wide.reduce((a, b) => a + b + 2, 6);
+  canvas(cols * cell, Math.ceil(list.length / cols) * (H + 6));
+  for (let i = 0; i < list.length; i++) {
+    const id = list[i], k = K[id], X = (i % cols) * cell, Y = Math.floor(i / cols) * (H + 6), r = stand(S - at[0] - 6, { scene: o.scene === 'own' || !o.scene ? home(k) : o.scene }), e = meet(id, S, i + (o.shift || 0), o); r.encounters.push(e); r._meet = () => { for (const q of r.encounters) sim.motion(q, q.at - r.s); };
+    let x = X; for (let j = 0; j < at.length; j++) { until(r, S - at[j]); game.draw(); const [cx, cy] = project(0, 0, Math.max(at[j], e.s - r.s)), w = wide[j] / 2, h = H / 2; g2.drawImage(game.canvas, (cx - w / 2) * 2, (cy - h * .80) * 2, wide[j], H, x, Y, wide[j], H); x += wide[j] + 2; }
+    label(`${id} · ${k.act}${o.tag ? ' · ' + o.tag : ''}`, X, Y); if (i % 6 === 5) await sleep(0);
+  }
+  return list.length;
+};
+window.__boxes = async (o = {}) => {
+  // Everything but the sky and the actors is hidden; what changes when the actors appear is their silhouette, measured in metres.
+  const list = names(o), cols = o.cols || 4, C = o.size || 190, S = o.s || 360, see = o.see || 3.1, cam = engine.camera, rows = []; canvas(cols * (C * 2 + 6), Math.ceil(list.length / cols) * (C + 6));
+  const hide = [game.street, game.buildings, game.weather, game.crowd, game.particles, game.barista, game.pickups];
+  for (let i = 0; i < list.length; i++) {
+    const id = list[i], k = K[id], r = stand(S - 16), e = meet(id, S, i, { ...o, ...(k.span === 1 ? { lane: 0 } : {}) }); r.encounters.push(e); r._meet = () => { for (const q of r.encounters) sim.motion(q, q.at - r.s); }; until(r, S - (o.u ?? .2));
+    const was = hide.map(w => w.group.visible), bend = U.uBend.value.clone(), fog = U.uFogDen.value; hide.forEach(w => w.group.visible = false); U.uBend.value.set(0, 0); U.uFogDen.value = 0; U.uShadowA.value = 0;
+    const z = -(e.s - r.s), hw = (k.span * 1.7 - .32) / 2, hd = k.depth / 2, F = 2 * Math.atan(see / (390 / 700) / 46) * 180 / Math.PI, say = { id };
+    for (const side of [0, 1]) {
+      cam.fov = F; cam.position.set(side ? 46 : e.x, 1.9, side ? z : z + 46); cam.lookAt(e.x, 1.9, z); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+      const X = (i % cols) * (C * 2 + 6) + side * (C + 1), Y = Math.floor(i / cols) * (C + 6), shoot = on => { game.actors.forEach(a => a.group.visible = on); game.draw(); g2.drawImage(game.canvas, 0, 310, 780, 780, X, Y, C, C); return g2.getImageData(X, Y, C, C).data; };
+      const A = shoot(false), B = shoot(true), at = (x, y, zz) => { const p = new V3(x, y, zz).project(cam); return [X + (p.x * .5 + .5) * C, Y + C / 2 - p.y * .5 * 1400 / 780 * C]; };
+      const o0 = at(e.x, 0, z), mx = at(e.x + (side ? 0 : 1), 1, z + (side ? -1 : 0)), px = mx[0] - o0[0], py = o0[1] - mx[1]; let x0 = 9, x1 = -9, y1 = -9, low = 9, top = -9;
+      for (let j = 0; j < C; j++) for (let n = 0; n < C; n++) { const q = (j * C + n) * 4; if (Math.abs(A[q] - B[q]) + Math.abs(A[q + 1] - B[q + 1]) + Math.abs(A[q + 2] - B[q + 2]) < 40) continue; const wx = (X + n + .5 - o0[0]) / px, wy = (o0[1] - (Y + j + .5)) / py; if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wy > y1) y1 = wy; if (Math.abs(wx) < (side ? hd : hw) - .1) { if (wy < low) low = wy; if (wy > top) top = wy; } }
+      const f = v => +v.toFixed(2); say[side ? 'depth' : 'width'] = [f(x0), f(x1), 'box', f(side ? hd : hw)]; if (!side) say.height = [f(low), f(top), 'box', k.h.join('..')];
+      const h = side ? hd : hw, c = [o0[0] - h * Math.abs(px), o0[1] - k.h[1] * py, 2 * h * Math.abs(px), (k.h[1] - k.h[0]) * py]; g2.strokeStyle = '#e00'; g2.lineWidth = 1; g2.strokeRect(...c);
+      if (!side && k.act === 'slide') { g2.strokeStyle = '#08c'; g2.beginPath(); g2.moveTo(X, o0[1] - .86 * py); g2.lineTo(X + C, o0[1] - .86 * py); g2.stroke(); }     // how tall you are on your knees
+    }
+    hide.forEach((w, j) => w.group.visible = was[j]); U.uBend.value.copy(bend); U.uFogDen.value = fog; rows.push(`${id} W ${say.width.join(' ')} | D ${say.depth.join(' ')} | H ${say.height.join(' ')}`); label(id, (i % cols) * (C * 2 + 6), Math.floor(i / cols) * (C + 6)); if (i % 6 === 5) await sleep(0);
+  }
+  return rows;
+};
+/** What you see while you slide under something and just after: does it stand between you and the street? */
+window.__pass = async (o = {}) => {
+  const list = names({ kinds: o.kinds || 'scaffold,banner,laundry,signal,sofa,glass,ladder,drone,duck' }), us = o.u || [.6, -.4, -1, -2], w = o.w || 170, h = Math.round(w * 700 / 390), S = o.s || 360, cols = us.length * (o.groups || 2); canvas(cols * (w + 3), Math.ceil(list.length * us.length / cols) * (h + 3)); let n = 0;
+  for (let i = 0; i < list.length; i++) {
+    const id = list[i], k = K[id], r = stand(S - 20, { scene: home(k) }), e = meet(id, S, i, { ...o, ...(k.span === 1 ? { lane: 0 } : {}) }), next = meet('barrier', S + 13, 1); r.encounters.push(e, next); let down = false;
+    for (const u of us) { for (let j = 0; r.s < S - u && j < 2000; j++) { if (!o.crash && !down && e.at - r.s < 3.2 && k.act !== 'dodge') { down = true; r.press(k.act); } game.tick(1 / 60); } game.draw(); const X = n % cols * (w + 3), Y = Math.floor(n / cols) * (h + 3); g2.imageSmoothingQuality = 'high'; g2.drawImage(game.canvas, X, Y, w, h); label(`${id} ${u}`, X, Y); n++; } await sleep(0);
+  }
+  return n;
+};
+let bots; const player = async (r, skill) => { bots ||= await W.eval(`import('/tools/bots.mjs')`); const b = new bots.Bot(r, bots.SKILLS[skill || 'expert'], r.seed); return () => b.step(1 / 60); };
+async function begin(seed, s) { game.state = 'title'; game.fresh(seed, false); const r = game.run; r.s = s; r.vBase = pace.speedAt(s); r.director.jump?.(s, r); for (const w of game.worlds) w.reset(r); r.start(); r.v = r.vBase; game.state = 'play'; game.camera.cut('chase'); return r; }
+const near = r => r.encounters.filter(e => !e.done && e.s > r.s).sort((a, b) => a.s - b.s).slice(0, 6).map(e => `${e.kind}${e.lane > 0 ? '+' : ''}${e.lane}@${Math.round(e.s - r.s)}`).join(' ');
+window.__crowd = async (o = {}) => {
+  const seeds = o.seeds || [5, 6, 7], at = o.at || [400, 900, 1500, 2600], frames = o.frames || 1, cols = o.cols || at.length * frames, w = o.w || 390, h = Math.round(w * 700 / 390), notes = []; let n = 0; canvas(cols * (w + 4), Math.ceil(seeds.length * at.length * frames / cols) * (h + 4));
+  for (const seed of seeds) for (const s of at) {
+    const r = await begin(seed, s - (o.lead || 60)), pilot = await player(r, o.skill); let i = 0; while (r.s < s && !r.over && i++ < 3000) { pilot(); game.tick(1 / 60); }
+    for (let f = 0; f < frames; f++) { if (f) for (let j = 0; j < (o.gap || .7) * 60; j++) { pilot(); game.tick(1 / 60); } game.draw(); const X = n % cols * (w + 4), Y = Math.floor(n / cols) * (h + 4); g2.drawImage(game.canvas, X, Y, w, h); label(`${n + 1}. seed ${seed}, ${Math.round(r.s)} m`, X, Y); notes.push(`${n + 1}: ${near(r)}`); n++; await sleep(0); }
+  }
+  return notes;
+};
+window.__strip = async (o = {}) => __crowd({ ...o, seeds: [o.seed || 5], at: [o.s || 900], frames: o.frames || 8, gap: o.gap || .25 });
+boot().then(() => { window.__ready = true; }, e => { window.__failed = e.stack || String(e); console.error(e); });
+</script>

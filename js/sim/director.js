@@ -1,5 +1,5 @@
-// The director decides what the city puts in your way. It never asks "what would be hard here?"; it drafts two
-// dozen stretches of street, measures each one with the transfer matrix in ways.js, and builds the one whose freedom
+// The director decides what the city puts in your way. It never asks "what would be hard here?"; it drafts
+// forty stretches of street, measures each one with the transfer matrix in ways.js, and builds the one whose freedom
 // (bits per second) and whose danger (hazard of the best way) lie closest to two slow curves. So difficulty is a
 // measured quantity, the curves are the only knobs, and a street that is closed anywhere is never built.
 //
@@ -19,20 +19,21 @@ import { beatLen, speedAt } from './pace.js';
 import { clamp, lerp, smooth, PHI } from '../core/rng.js';
 import { heatAt } from './chaos.js';
 import { City } from './city.js';
-import { newRow, ask, hop, hopped, aims, survey, inside, FREE, JUMP, SLIDE, WALL, FLOOR, PERSON } from './ways.js';
+import { newRow, ask, hop, hopped, aims, survey, FREE, JUMP, SLIDE, WALL, FLOOR } from './ways.js';
 
-const ALL = Object.values(KINDS), DRAFTS = 24;
+const ALL = Object.values(KINDS), DRAFTS = 40;
 const FAR = 170;                    // metres of finished street kept ahead of the runner
 const HORIZON = 5;                  // seconds: director.info gives log2(ways) for a stretch this long
 
 // ---- The curves. Everything about how hard the game is, in one place. ------------------------------------------
 export const CURVE = {
-  gap: s => 1.02 + 1.45 * Math.exp(-s / 215),                        // beats from one row to the next: 2.5 → 1
-  bits: s => .68 + .26 * Math.exp(-s / 1500),                        // log2(ways through) per second: falls, never to zero
-  hazard: s => .022 + .032 * (1 - Math.exp(-s / 1500)),              // −ln P(best way) per second, for the person in ways.js
+  gap: s => .86 + 1.5 * Math.exp(-s / 270),                          // beats from one row to the next: 2.5 at the door, 1 by the kilometre
+  bits: s => .80 + .20 * Math.exp(-s / 1800),                        // log2(ways through) per second: falls, never to zero
+  hazard: s => .018 + .036 * (1 - Math.exp(-s / 1200)),              // −ln P(best way) per second, for the person in ways.js
   temperature: h => .85 + 2.3 * Math.pow(h, 1.5),
-  beans: s => lerp(1.15, 1.65, Math.exp(-s / 1500)),                 // laid per second of running
-  pot: 400, lid: 550, donut: 1000,                                   // metres between them, give or take
+  beans: s => lerp(1.05, 1.5, Math.exp(-s / 1500)),                  // laid per second of running
+  pot: 400, lid: 550, donut: 1000,                                   // metres between them, give or take …
+  thin: s => 1 + (s / 1900) ** 2,                                    // … and further apart the further you are from the café
 };
 
 /** Can two things be seen to pass through each other? Only in the last 60 m of a moving thing's approach, and only
@@ -79,7 +80,7 @@ export class Director {
   /** The proven line at distance s: { lane (−1..1, smooth), act: 'run' | 'jump' | 'slide' }. The customer runs it, far ahead. */
   pathAt(s) {
     let lane = this.start ?? 0, act = 'run';
-    for (const m of this.moves) { if (m.s > s) break; if (m.act) { if (s < m.end) act = m.act; } else { const t = clamp((s - m.s) / (m.end - m.s)); lane = m.a + (m.b - m.a) * t * t * t * (10 - 15 * t + 6 * t * t); } }
+    for (const m of this.moves) { if (m.s > s) break; if (m.act) { if (s < m.end) act = m.act; } else { const t = Math.min(1, (s - m.s) / (m.end - m.s)); lane += (m.b - m.a) * t * t * t * (10 - 15 * t + 6 * t * t); } }
     return { lane, act };
   }
   /** Height of the feet on that line. */
@@ -106,7 +107,7 @@ export class Director {
   }
 
   // ---- drafting -----------------------------------------------------------------------------------------------------
-  /** One draft a step, two dozen drafts a stretch: a fraction of a millisecond each. */
+  /** One draft a step, forty drafts a stretch: a fraction of a millisecond each. */
   _work(run) {
     const p = this.last;
     if (!this.job) { const t = CURVE.gap(p.s) * beatLen(p.s) / speedAt(p.s); this.job = { j: 0, n: t > 1.25 ? 3 : t > .85 ? 4 : 5, best: null, cost: 1e9, seen: null }; }
@@ -133,7 +134,7 @@ export class Director {
     return { bits, hazard, tension: x };
   }
   _draft(J, run) {
-    const p0 = this.last, rows = [], ease = J.ease || 0, mu = lerp(-1.8, 4, (J.j + this.rng.next()) / DRAFTS) + 1.5 * heatAt(p0.s) - ease, now = { turn: this.turn, used: new Map(), fresh: false, n: this.count }; let p = this.last;
+    const p0 = this.last, rows = [], ease = J.ease || 0, mu = lerp(-1.8, 4, (J.j + this.rng.next()) / DRAFTS) + 2.5 * heatAt(p0.s) - ease, now = { turn: this.turn, used: new Map(), fresh: false, n: this.count }; let p = this.last;
     for (let i = 0; i < J.n; i++) {
       const q = this._when(p, run, ease); let ok = false;
       for (let tries = 0; tries < 8 && !ok; tries++) { const keep = now.turn, fresh = now.fresh; q.enc.length = 0; this._fill(q, tries < 7 ? mu : -9, now, run); ask(q, p); ok = this._fits(p, q, rows); if (!ok) { now.turn = keep; now.fresh = fresh; } }
@@ -164,11 +165,11 @@ export class Director {
   /** What stands there. This is a grand canonical ensemble: the number of things is not fixed, and μ, the chemical
    *  potential, says how much the street wants another lane filled. Every draft has a different μ, from idle to packed. */
   _fill(q, mu, now, run) {
-    const R = this.rng, scene = this.city.block(q.s / BLOCK).scene, h = heatAt(q.s), T = CURVE.temperature(h), strict = run.chaos.at(q.b), corner = q.s % BLOCK < CROSS_W, taken = [false, false, false]; let room = 3;
+    const R = this.rng, scene = this.city.block(q.s / BLOCK).scene, h = heatAt(q.s), T = CURVE.temperature(h), here = run.chaos.at(q.b), corner = q.s % BLOCK < CROSS_W, taken = [false, false, false]; let room = 3;
     for (let i = 0; i < 4 && room > 0; i++) {
       if (i > 0 && !R.chance(1 / (1 + Math.exp(-mu)))) break;
       const k = this._kind(scene, T, mu, h, room, q, now, corner, i > 0); if (!k) break;
-      const lane = this._lane(k.span, taken, now, strict); if (lane === null) break;
+      const lane = this._lane(k.span, taken, now, here); if (lane === null) break;
       const e = { kind: k.id, k, at: q.s, lane, m: 'still', w: {} }; this._motion(e, h, q.v, corner, this.used.has(k.id)); q.enc.push(e);
       if (k.surface) continue;
       for (let c = 0; c < 3; c++) if (Math.abs(c - 1 - lane) < k.span / 2) { taken[c] = true; room--; }
@@ -232,24 +233,33 @@ export class Director {
       this.count++; this.rows.push(q); p = q; a = b;
     });
     this.moves.sort((x, y) => x.s - y.s); this.last = p; this.lane = a; this.crowd = J ? J.m.crowd : [0, 1, 2].map(c => c === a ? 1 : 0); if (J) this.turn = rows.turn;
-    this.mercy *= .4; this._treats(run, first, rows);
+    this.mercy *= .4; this._treats(run, first, rows, !J);
   }
 
   /** Beans along the best way, over the jumps and round the corners, so that they show it; now and then in a lane that is not. */
-  _treats(run, p, rows) {
-    const R = this.treats, end = rows[rows.length - 1].s, D = this.due; if (D.bean < p.s) D.bean = Math.max(p.s, 12);
+  _treats(run, p, rows, lessons) {
+    const R = this.treats, end = rows[rows.length - 1].s, D = this.due, near = [p, ...rows];
+    if (lessons) {                                                 // one line on each lesson: over it, round it, under it
+      for (const q of rows) { const m = this.moves.find(m => !m.act && m.s > q.s - 20 && m.s < q.s); this._line(run, (m ? (m.s + m.end) / 2 + 1 : q.s) - 4, 7, 1.35, null, near); }
+      D.bean = end + 12;
+    }
+    if (D.bean < p.s) D.bean = Math.max(p.s, 12);
     while (D.bean < end - 6) {
       const s = D.bean, v = speedAt(s), h = heatAt(s), d = clamp(.135 * v, 1.25, 2.4); let n = 5 + R.int(5), at = s;
       const m = this.moves.find(m => m.s > s + 1 && m.s < s + 26); if (m) at = Math.max(s, (m.s + m.end) / 2 - n * d / 2);     // centred on something worth showing
       if (at + (n - 1) * d > end + 1) { n = Math.floor((end + 1 - at) / d) + 1; if (n < 5) break; }
-      const stray = !m || s < 140 ? 0 : R.chance(.10 + .30 * h) ? 1 : 0, lane = this.pathAt(at + n * d / 2).lane, off = Math.round(lane) === 0 ? R.sign() : 0; let laid = 0;
-      for (let i = 0; i < n; i++) {
-        const x = at + i * d, on = this.pathAt(x), l = stray ? off : on.lane, y = stray ? .9 : on.act === 'slide' ? .55 : .9 + this.heightAt(x);
-        if (this._blocked(x, l, y, rows)) continue; run.pickups.push(pickup({ kind: 'bean', s: x, lane: l, y, seed: R.next() })); laid++;
-      }
+      const stray = m && R.chance(.10 + .30 * h), side = Math.round(this.pathAt(at + n * d / 2).lane) === 0 ? R.sign() : 0, laid = this._line(run, at, n, d, stray ? side : null, near);
       D.bean = at + n * d + Math.max(3, (laid / CURVE.beans(s) - n * d / v) * v * R.range(.75, 1.25));
     }
-    for (const kind of ['pot', 'lid', 'donut']) if (D[kind] < end) { const s = this._offer(run, kind, p, rows, D[kind]); if (s) D[kind] = s + CURVE[kind] * R.range(.8, 1.2); }
+    for (const kind of ['pot', 'lid', 'donut']) if (D[kind] < end) { const s = this._offer(run, kind, p, rows, D[kind]); if (s) D[kind] = s + CURVE[kind] * CURVE.thin(s) * R.range(.8, 1.2); }
+  }
+  /** n beans, d metres apart, from s on: along the best way, or straight down `lane`. Returns how many there was room for. */
+  _line(run, s, n, d, lane, near) {
+    let laid = 0; for (let i = 0; i < n; i++) {
+      const x = s + i * d, on = this.pathAt(x), l = lane ?? on.lane, y = lane !== null ? .9 : on.act === 'slide' ? .55 : .9 + this.heightAt(x);
+      if (!this._blocked(x, l, y, near)) { run.pickups.push(pickup({ kind: 'bean', s: x, lane: l, y, seed: this.treats.next() })); laid++; }
+    }
+    return laid;
   }
   _blocked(s, lane, y, rows) {
     for (const q of rows) for (let c = 0; c < 3; c++) if (q.need[c] !== FREE && Math.abs(c - 1 - lane) < .62 && Math.abs(s - q.s) < q.pre[c] * q.v + .5) { if (q.need[c] === JUMP ? y < q.high[c] + .55 : q.need[c] === SLIDE ? y > .8 : true) return true; }

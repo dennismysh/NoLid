@@ -11,7 +11,7 @@ export function banner() {
   const loose = (x, y) => Math.min(1, (1 - .8 * Math.abs(x / 2.36) ** 3) * (.30 + 1.0 * Math.max(0, 1 - (y - low) / 1.35)));
   k.part({ move: SHEET, flex: loose }, () => {
     k.paint('#fff', { slot: SLOT.PARTY }).print('banner', () => k.cloth([W, 1], [26, 5], { warp: (x, y) => [x, low + (y + .5) * height(x)] }));
-    k.paint(C.coral, { as: PAINT.STRIPE, arg: .30 }).tube(Array.from({ length: 13 }, (_, i) => [-2.4 + i * .4, low + .005, .01]), .035, { seg: 24, sides: 5 });
+    k.paint(C.coral, { as: PAINT.STRIPE, arg: .36 }).cloth([W, 1], [26, 1], { at: [0, 0, .02], warp: (x, y) => [x, low + (y + .5) * .15] }).tube(Array.from({ length: 13 }, (_, i) => [-2.4 + i * .4, low + .005, .01]), .035, { seg: 24, sides: 5 });
     k.paint(C.cream).tube(Array.from({ length: 9 }, (_, i) => { const x = -2.36 + i * .59; return [x, low + height(x), 0]; }), .022, { seg: 16, sides: 4 });
   });
   k.mirror(() => {

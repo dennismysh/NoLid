@@ -124,10 +124,10 @@ export function manhole() {
     k.paint(C.steel).cyl(.29, .29, .05, { at: [.40, .035, .20], seg: 18 }); k.paint(C.iron).torus(.19, .012, { at: [.40, .062, .20], seg: 14, tube: 4 }).box([.10, .012, .03], { at: [.40, .064, .20], one: true });
   });
   k.part({ move: ROCK, at: [0, 0, -.42], v: [.06, .55, 1.6] }, () => {                             // the rail: round three sides, so you look in over it
-    const rail = (a, b) => k.paint(C.coral, { as: PAINT.STRIPE, arg: .30 }).bar(a, b, .036, { seg: 7 });
+    const rail = (a, b) => k.paint(C.coral, { as: PAINT.STRIPE, arg: .30 }).bar(a, b, .046, { seg: 7 });
     rail([-.66, .515, -.46], [.66, .515, -.46]); rail([-.66, .515, .34], [-.66, .515, -.46]); rail([.66, .515, -.46], [.66, .515, .02]);
     k.paint(C.cream); for (const [x, z] of [[-.66, -.46], [.66, -.46], [-.66, .34], [.66, .02]]) k.cyl(.034, .034, .52, { at: [x, .26, z], seg: 7 }).cyl(.085, .07, .03, { at: [x, .015, z], seg: 8 });
-    k.paint(C.coral, { as: PAINT.STRIPE, arg: .30 }).box([1.30, .10, .025], { at: [0, .30, -.46], one: true });
+    k.paint(C.coral, { as: PAINT.STRIPE, arg: .30 }).box([1.30, .18, .025], { at: [0, .34, -.46], one: true });
   });
   return k;
 }

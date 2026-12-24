@@ -40,18 +40,19 @@ class Game {
     this.settings = { muted: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get('settings', {}) };
     this.best = store.get('best', 0); this.state = 'boot'; this.time = 1; this.slow = 0; this.ease = 0; this.bend = { x: 0, y: .00055 };
     this.ui = new UI(document.getElementById('ui'), { start: d => this.start(d), pause: () => this.pause(), resume: () => this.resume(), home: () => this.title(), mute: () => this.set('muted', !this.settings.muted), calm: () => this.set('calm', !this.settings.calm), get: () => ({ ...this.settings, best: this.best }) });
-    this.set('muted', this.settings.muted); this.set('calm', this.settings.calm);
+    this.set('muted', this.settings.muted, false); this.set('calm', this.settings.calm, false);
     listen(this.canvas, (a, how) => this.input(a, how));
     // follow the canvas itself, not the window: inside a viewer the page can start at zero size and grow without a resize event
     new ResizeObserver(() => { const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (w > 0 && h > 0 && (w !== e.w || h !== e.h)) { e.resize(); this.camera.update(this.run, 0); this.draw(); } }).observe(this.canvas);
+    this.canvas.addEventListener('webglcontextrestored', () => this.draw());   // a phone may take the picture away while we are in the background, and paused
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.pause(); });
     addEventListener('blur', () => { if (this.lastInput === 'key') this.pause(); });   // keys go nowhere without focus
     this.title();
   }
-  set(k, v) { this.settings[k] = v; store.set('settings', this.settings); if (k === 'muted') this.audio.setMuted(v); if (k === 'calm') { this.camera.calm = v; this.engine.look.wobble = v ? 0 : .35; } this.ui.settings?.(this.settings); }
+  set(k, v, keep = true) { this.settings[k] = v; if (keep) store.set('settings', { ...store.get('settings', {}), [k]: v }); if (k === 'muted') this.audio.setMuted(v); if (k === 'calm') { this.camera.calm = v; this.engine.look.wobble = v ? 0 : .35; } this.ui.settings?.(this.settings); }
   fresh(seed, daily) {
     this.run = new Run({ seed, daily }); this.run.best = this.best; const jump = +(Q.get('s') || 0); if (jump) { this.run.s = jump; this.run.vBase = speedAt(jump); this.run.director.jump?.(jump, this.run); }
-    for (const w of this.worlds) w.reset(this.run); for (const a of [...this.actors, this.standin, this.pickups]) a.clear(); this.slow = 0; this.time = 1;
+    for (const w of this.worlds) w.reset(this.run); for (const a of [...this.actors, this.standin, this.pickups]) a.clear(); this.slow = 0; this.time = 1; this.bend.x = 0; this.bend.y = .00055; this.engine.look.desat = 0;
   }
   seed() { return +(Q.get('seed') || 0) || (hash32(String(Math.random()) + Date.now()) % 90000 + 10000); }
   title() { this.fresh(this.seed(), false); this.go('title'); this.camera.cut('title'); }
@@ -63,13 +64,13 @@ class Game {
   pause() { if (this.state === 'play') this.go('paused'); }
   resume() { if (this.state === 'paused') { this.time = .02; this.ease = 1; this.go('play'); } }   // ease back in, nobody likes a cold start
   go(s) { this.state = s; this.audio.setState(s, this.run); this.ui.show(s, this.report()); }
-  report() { const r = this.run; return { s: r.s, seed: r.seed, daily: r.daily, best: this.best, record: r.s > this.best, stats: r.stats, t: r.t, run: r }; }
+  report() { const r = this.run; return { s: r.far, seed: r.seed, daily: r.daily, best: this.best, record: Math.floor(r.far) > this.best, stats: r.stats, t: r.t, run: r }; }
   input(a, how) {
     this.lastInput = how;
     if (a === 'lab') return this.ui.toggleLab(); if (a === 'mute') return this.set('muted', !this.settings.muted); if (a === 'pause') return this.state === 'paused' ? this.resume() : this.pause();
-    if (this.state === 'title' || (this.state === 'over' && this.run.overT > .9)) return this.start({ daily: this.state === 'over' && this.run.daily });
+    if (this.state === 'title' || (this.state === 'over' && this.run.overT > this.read)) return this.start({ daily: this.state === 'over' && this.run.daily });
     if (this.state === 'paused') return this.resume();
-    if (this.state === 'play' && this.run.over) { if (this.run.overT > .9) this.receipt?.(); return; }     // impatient? straight to the bill
+    if (this.state === 'play' && this.run.over) { if (this.run.overT > .9) this.receipt(); return; }     // impatient? straight to the bill
     if (this.state === 'play') this.run.press(a === 'tap' || a === 'any' ? 'jump' : a);
   }
   /** Advance the world by dt real seconds. */
@@ -79,12 +80,13 @@ class Game {
     const sdt = dt * this.time, n = Math.max(1, Math.ceil(sdt / H - .01)); if (sdt > 0) for (let i = 0; i < n; i++) r.step(sdt / n);   // whole frames, cut fine: no judder at 90 or 144 Hz
     for (const e of r.drain()) this.event(e);
     this.show(sdt, dt);
+    if (r.over && this.state === 'play' && (this.wait -= dt) <= 0) this.receipt();   // counted here, not by a timer: a pause or a hidden tab must not swallow the bill
   }
   event(e) {
     const r = this.run, c = this.camera;
     if (e.type === 'hit') { c.hit(e.soft ? .18 : .75); if (!e.soft && e.shield !== 'donut') this.slow = .11; if (navigator.vibrate) try { navigator.vibrate(e.soft ? 12 : [35, 30, 45]); } catch {} }
     if (e.type === 'land') c.bob(e.hard ? -.22 : -.10);
-    if (e.type === 'empty') { this.audio.event(e, r); this.camera.to('over', 2.1); const rec = r.s > this.best; const rep = { ...this.report(), record: rec }; if (rec) { this.best = Math.floor(r.s); store.set('best', this.best); } this.receipt = () => { if (this.run === r && this.state === 'play') { this.state = 'over'; this.audio.setState('over', r); this.ui.show('over', rep); } }; setTimeout(this.receipt, DEV ? 0 : 2300); }
+    if (e.type === 'empty') { this.audio.event(e, r); this.camera.to('over', 2.1); const rep = this.report(); if (rep.record) { this.best = Math.floor(r.far); store.set('best', this.best); } this.wait = DEV ? 0 : 2.3; this.receipt = () => { this.state = 'over'; this.read = r.overT + 1; this.audio.setState('over', r); this.ui.show('over', rep); }; }   // read: a moment in which taps still meant for the run do not throw the bill away
     for (const l of this.listeners) l.event(e, r); this.particles.event(e, r, this.barista, this.mug); if (e.type !== 'empty') this.audio.event(e, r); this.ui.event(e, r);
   }
   /** Bring everything you see and hear in line with the simulation. */

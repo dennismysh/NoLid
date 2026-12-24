@@ -47,15 +47,15 @@ export class Hud {
   /** Run f only when the value has changed since last time. */
   if(key, value, f) { if (this.was[key] !== value) { const old = this.was[key]; this.was[key] = value; f(value, old); } }
   update(run, dt) {
-    const c = run.coffee;
-    this.if('m', Math.floor(run.s), m => this.figures(count(m)));
+    const c = run.coffee, far = Math.floor(run.far);
+    this.if('m', far, m => this.figures(count(m)));
     this.if('arc', Math.round(clamp(c.shown / FULL_ML) * 400) / 4, a => { this.arc.setAttribute('stroke-dasharray', `${a} 200`); this.arc.setAttribute('opacity', a > .2 ? 1 : 0); });
     this.if('ml', Math.max(0, Math.round(c.shown)), ml => { this.ml.textContent = ml; });
     this.if('beans', run.beans, b => this.dots.forEach((d, i) => d.classList.toggle('on', i < b)));
     this.if('low', c.shown < FULL_ML * .22 && run.started && !run.over, on => this.el.classList.toggle('low', on));
     this.if('lid', Math.ceil(run.lid / PICKUPS.lid.secs * 36), (k, old) => { if (!k !== !old) this.el.classList.toggle('has-lid', k > 0); this.lidT.setAttribute('stroke-dasharray', `${k / .36} 200`); });
     this.if('donut', Math.ceil(run.donut / PICKUPS.donut.secs * 8), (k, old) => { if (!k !== !old) this.el.classList.toggle('has-donut', k > 0); this.bite(8 - k); });
-    if (this.best > 40 && run.s > this.best) this.if('past', true, () => this.el.classList.add('past-best'));
+    if (this.best > 40 && far > this.best) this.if('past', true, () => this.el.classList.add('past-best'));
     // a burst of spilling is reported once, when it is over: "–42 ml"
     const s = this.spill; if (s.ml) { s.t += dt; s.quiet += dt; if (s.quiet > .12 || s.t > .4) { if (s.ml >= 9.5) this.lift(Math.round(s.ml)); s.ml = 0; } }
   }

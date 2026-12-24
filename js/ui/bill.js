@@ -25,7 +25,7 @@ export function makeBill(run, room = 7, secs = run.t) {
   // sloshing comes last, like a service charge; whatever there is no room for is folded into one line
   const slosh = all.filter(r => r.id === 'slosh'), rest = all.filter(r => r.id !== 'slosh'), seats = room - slosh.length;
   const rows = rest.length <= seats ? rest : [...rest.slice(0, seats - 1), rest.slice(seats - 1).reduce((o, r) => ({ ...o, n: o.n + (r.n || 1), ml: o.ml + r.ml }), { id: 'other', n: 0, ml: 0, name: 'Other mishaps' })];
-  return { m: Math.floor(run.s), seed: run.seed, daily: run.daily, total, poured: Math.min(FULL_ML, total), topped: Math.max(0, total - FULL_ML), rows: [...rows, ...slosh], top: all[0] || null, near: run.stats.near, beans: run.stats.beans, crashes: rest.length, secs, time: clock(secs) };
+  return { m: Math.floor(run.far), seed: run.seed, daily: run.daily, total, poured: Math.min(FULL_ML, total), topped: Math.max(0, total - FULL_ML), rows: [...rows, ...slosh], top: all[0] || null, near: run.stats.near, beans: run.stats.beans, crashes: rest.length, secs, time: clock(secs) };
 }
 
 /** "2 × Taxi", or just "Sloshing" for things that cannot be counted. */
