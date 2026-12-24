@@ -43,9 +43,9 @@ export function trash() {
     k.paint(colour, { fade: [.86, 1.06] }).lathe([[r * .70, 0], [r * .97, h * .16], [r, h * .36], [r * .86, h * .58], [r * .46, h * .76], [r * .12, h * .83]], { at: [x, 0, z], rot: [0, rnd * 9, 0], seg: 12, scale: [1, 1, .92] });
     k.group({ at: [x, h * .82, z], rot: [0, rnd * 5, 0] }, () => k.mirror(() => k.ball([r * .30, h * .09, r * .15], { at: [r * .22, h * .07, 0], rot: [0, 0, .75], seg: 7, rings: 4 })).torus(r * .10, r * .055, { seg: 8, tube: 4 }));
   });
-  bag(-.36, -.10, .34, .60, C.plum, .2); bag(.33, -.16, .35, .56, C.navy, .5); bag(-.02, .20, .25, .40, '#6f9fa8', .8);
+  bag(-.36, -.10, .34, .60, '#8d74b4', .2); bag(.33, -.16, .35, .56, '#6c86c4', .5); bag(-.02, .20, .25, .40, '#7fc0b4', .8);
   k.part({ move: FLY, at: [.36, .16, .28], v: [1.1, 5, .8], rnd: .42 }, () => k.group({ at: [.40, .16, .25], rot: [-1.02, -.35, .10] }, () => {
-    k.paint('#f6e6c8').box([.46, .46, .05]); k.paint(C.coral).print('pizza', () => k.paint('#f6e6c8').card([.40, .40], { at: [0, 0, .027] }));
+    k.paint('#f6e6c8').box([.46, .46, .05]); k.sign('pizza', [.42, .42], { at: [0, 0, .027] });
   }));
   k.part({ move: FLY, at: [.13, .07, .36], v: [-.6, 6, 1.0], rnd: .77 }, () => k.group({ at: [.10, .035, .34], rot: [-1.35, .2, .3] }, () => {
     k.paint('#ffd27a').slab([[-.08, .10], [0, -.13], [.08, .10]], .02); k.paint(C.coral).cyl(.022, .022, .01, { at: [-.01, .02, .015], rot: [Math.PI / 2, 0, 0], seg: 6 }).cyl(.02, .02, .01, { at: [.025, .07, .015], rot: [Math.PI / 2, 0, 0], seg: 6 });
@@ -140,8 +140,8 @@ export function hose() {
   });
   k.part({ move: MOVE.SNAKE }, () => k.mirror(() => k.paint(C.coral).torus(.42, .13, { at: [3.62, .27, .05], seg: 18, tube: 7 }).torus(.17, .12, { at: [3.62, .29, .05], seg: 12, tube: 6 })));
   const x = 1.02, y = .30;                                    // the leak: a little fan of water, up and out
-  for (const [i, a] of [-.55, -.1, .4].entries()) k.part({ move: MOVE.JET, at: [x, y, .1], v: [.16], rnd: i * .31, flex: (_, q) => Math.max(0, q - y) * 2 }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).tube([[x, y, .1], [x + a * .25, y + .30, .14], [x + a * .62, y + .36, .22], [x + a * 1.0, y + .12, .32]], t => .034 * (1 - t * .7), { seg: 6, sides: 5 }));
-  for (let i = 0; i < 6; i++) k.part({ move: MOVE.DROPS, at: [x, y + .1, .15], v: [.75, .32, 1], rnd: i / 6 + .05 }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).ball([.026, .036, .026], { at: [x, y + .1, .15], seg: 5, rings: 4 }));
+  for (const [i, a] of [-.62, .5].entries()) k.part({ move: MOVE.JET, at: [x, y, .1], v: [.16], rnd: i * .31, flex: (_, q) => Math.max(0, q - y) * 2 }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).tube([[x, y, .1], [x + a * .22, y + .24, .13], [x + a * .62, y + .32, .20], [x + a * 1.0, y + .10, .30]], t => .058 * (1 - t * .6), { seg: 6, sides: 6 }));
+  for (let i = 0; i < 6; i++) k.part({ move: MOVE.DROPS, at: [x, y + .1, .15], v: [.75, .32, 1], rnd: i / 6 + .05 }, () => k.paint('#e9f9fc', { as: PAINT.WATER }).ball([.036, .05, .036], { at: [x, y + .1, .15], seg: 5, rings: 4 }));
   return k;
 }
 
@@ -168,7 +168,7 @@ export function digger() {
   k.paint(C.marigold).rbox([1.62, .50, 1.36], .16, { at: [.62, .86, -.05] }).rbox([.62, .62, 1.30], .18, { at: [1.18, 1.22, -.05] });
   k.paint(C.cream).sign('hole', [.86, .215], { at: [.92, .87, .636] });
   k.paint(C.iron).cyl(.045, .045, .34, { at: [1.32, 1.66, -.45], seg: 7 }).cyl(.06, .05, .06, { at: [1.32, 1.84, -.45], seg: 7 });
-  k.part({ move: MOVE.PUFF, at: [1.32, 1.92, -.45], v: [.55, .55, 1.2], rnd: .1 }, () => k.paint('#d8cfe2').ball(.09, { at: [1.32, 1.92, -.45], seg: 7, rings: 5 })).part({ move: MOVE.PUFF, at: [1.32, 1.92, -.45], v: [.55, .55, 1.2], rnd: .6 }, () => k.paint('#d8cfe2').ball(.09, { at: [1.32, 1.92, -.45], seg: 7, rings: 5 }));
+  k.part({ move: MOVE.PUFF, at: [1.32, 1.92, -.45], v: [.55, .55, 1.2], rnd: .1 }, () => k.paint('#d8cfe2', { as: PAINT.THIN }).ball(.09, { at: [1.32, 1.92, -.45], seg: 7, rings: 5 })).part({ move: MOVE.PUFF, at: [1.32, 1.92, -.45], v: [.55, .55, 1.2], rnd: .6 }, () => k.paint('#d8cfe2', { as: PAINT.THIN }).ball(.09, { at: [1.32, 1.92, -.45], seg: 7, rings: 5 }));
   // the cab: open sides, so that lunch can be seen
   const [x0, x1, y0, y1, z0, z1] = [.02, .86, 1.06, 2.16, -.42, .58];
   k.paint(C.marigold); for (const x of [x0 + .035, x1 - .035]) for (const z of [z0 + .035, z1 - .035]) k.box([.07, y1 - y0, .07], { at: [x, (y0 + y1) / 2, z], one: true });
@@ -207,8 +207,8 @@ export function scaffold() {
   k.bar([-X, 1.45, Z - .02], [-.2, 3.0, Z - .02], .024, { seg: 5, open: true }).bar([X, 1.45, Z - .02], [.2, 3.0, Z - .02], .024, { seg: 5, open: true });
   for (const x of [-X, X]) k.bar([x, 1.5, -Z], [x, 3.36, Z], .024, { seg: 5, open: true });
   k.paint(C.wood); for (const z of [-.50, 0, .50]) k.box([4.84, .055, .44], { at: [0, 1.20, z], one: true }).box([4.84, .055, .44], { at: [.05 * z, 3.06, z], one: true });
-  k.paint(C.coral, { as: PAINT.STRIPE, arg: .56 }).box([4.80, .26, .06], { at: [0, 1.25, Z + .07], one: true }); k.box([4.80, .20, .05], { at: [0, 1.22, -Z - .05], one: true });
-  k.paint(C.cream).box([4.82, .04, .08], { at: [0, 1.40, Z + .07], one: true });
+  k.paint(C.coral, { as: PAINT.STRIPE, arg: .56 }).box([4.80, .20, .05], { at: [0, 1.22, -Z - .05], one: true });
+  k.part({ move: ROCK, at: [0, 1.42, Z + .07], v: [.035, .55, 2.6] }, () => { k.paint(C.coral, { as: PAINT.STRIPE, arg: 4.5 }).box([4.80, .26, .06], { at: [0, 1.25, Z + .07], one: true }); k.paint(C.cream).box([4.82, .04, .08], { at: [0, 1.40, Z + .07], one: true }); });
   k.part({ move: SWING, at: [0, 2.18, Z + .06], v: [.035, 2.3] }, () => {                          // hung a little low, naturally
     k.paint(C.iron, { as: PAINT.THIN }).bar([-.42, 2.18, Z + .06], [-.42, 1.98, Z + .06], .01).bar([.42, 2.18, Z + .06], [.42, 1.98, Z + .06], .01);
     k.paint(C.marigold).box([1.16, .60, .04], { at: [0, 1.71, Z + .06] }); k.sign('duck', [1.10, .55], { at: [0, 1.71, Z + .083] });

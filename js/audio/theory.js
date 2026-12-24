@@ -35,7 +35,7 @@ export class Chord {
 
 /** How a hand gets from one chord to the next: try every inversion and spread of every grip in reach, and take the one where the fingers move least. */
 export function voicing(chord, last, o) {
-  const { lo = 50, hi = 73, under = 99, bass = 0, bassWas = 0, spread = .3, rng } = o; let best = null, low = 1e9;
+  const { lo = 50, hi = 73, under = 99, bass = 0, bassWas = 0, spread = .3, restless = false, tune = null, rng } = o; let best = null, low = 1e9;
   for (const grip of chord.k.grips) for (let turn = 0; turn < 4; turn++) for (let drop = 0; drop < 2; drop++) {
     const pcs = grip.slice(turn).concat(grip.slice(0, turn)).map(i => mod12(chord.root + i)), v = []; let m = lo + mod12(pcs[0] - lo);
     for (const pc of pcs) { while (mod12(m) !== pc) m++; v.push(m); }
@@ -43,10 +43,11 @@ export function voicing(chord, last, o) {
     for (let up = 0; up <= 12; up += 12) {
       const w = v.map(n => n + up); if (w[0] < lo || w[3] > hi) continue;
       let c = (drop ? 1 - spread : spread) * 3 + rng.next() * 1.2 + Math.abs((w[0] + w[3]) / 2 - (lo + hi) / 2) * .16;
-      if (last) { for (let i = 0; i < 4; i++) c += Math.abs(w[i] - last[i]) * (i === 3 ? 1.25 : .85); const top = w[3] - last[3]; if (Math.abs(top) > 5) c += 3; if (bass !== bassWas && top && Math.sign(top) === Math.sign(bass - bassWas)) c += 1.1; if (!top) c += .5; }
+      if (last) { for (let i = 0; i < 4; i++) c += Math.abs(w[i] - last[i]) * (i === 3 ? 1.25 : .85); const top = w[3] - last[3]; if (Math.abs(top) > 5) c += 3; if (bass !== bassWas && top && Math.sign(top) === Math.sign(bass - bassWas)) c += 1.1; if (!top) c += restless ? 3.5 : .5; }
       for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) if ((w[j] - w[i]) % 12 === 1 && w[j] - w[i] > 12) c += 6;             // a minor ninth inside a chord is a mistake, not a colour
       if (w[1] - w[0] < 3 && w[0] < 55) c += 3; if (w[3] - w[2] === 1) c += 4; if (w[0] - bass < 5) c += 4;                            // no mud below, no grinding on top
       if (w[3] >= under) c += 4 + (w[3] - under) * .8; else if (under - w[3] === 1) c += 5;                                           // stay out of the tune's way
+      if (tune) for (const n of tune) for (let i = 0; i < 4; i++) if (Math.abs(w[i] - n) === 1 || n - w[i] === 13) c += 7;             // nor anything that rubs against it
       if (c < low) { low = c; best = w; }
     }
   }

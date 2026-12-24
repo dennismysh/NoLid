@@ -123,7 +123,7 @@ export const MOTION = /* glsl */`
     q = spun(spun(q, vec3(1., 0., 0.), -up), vec3(0., 1., 0.), yaw); n = spun(spun(n, vec3(1., 0., 0.), -up), vec3(0., 1., 0.), yaw);
     p = hinge + q; if (age > 0.) p.y -= aArg.z * (1. - exp(-16. * age));
   }
-  else if (${move('PUFF')}) { float a = fract(uTime * aArg.x + rnd); q *= (.4 + aArg.z * a) * smoothstep(1., .65, a) * smoothstep(0., .12, a); p = hinge + q + vec3(.10 * sin(a * 6. + rnd * 20.) + uWind * .25 * a, aArg.y * a, 0.); }
+  else if (${move('PUFF')}) { float a = fract(uTime * aArg.x + rnd); q *= (.4 + aArg.z * a) * smoothstep(1., .65, a) * smoothstep(0., .12, a); p = hinge + q + vec3(.13 * a * sin(a * 7. + rnd * 20.) + uWind * .25 * a, aArg.y * a, 0.); }
   else if (${move('DROPS')}) {
     float t = aArg.z > .5 ? uTime : age, a = fract(t * 1.3 + rnd), r = aArg.x * a * (.55 + .45 * h11(rnd * 77.)), f = rnd * 44.; gone = gone || t < 0. || (aArg.z < .5 && t < rnd * .5);
     p = hinge + q * (1. - .4 * a) + vec3(cos(f) * r, aArg.y * a * (2.3 - 4.2 * a), sin(f) * r); p.y = max(p.y, .02);
@@ -174,7 +174,7 @@ export const PAINTING = /* glsl */`
     vec2 uv = vUv; if (vArg > 1.5) uv.y -= floor(fract(vInst.x * 3.7 + .21) * floor(vArg)) * fract(vArg);    // one of several texts
     s.col = mix(s.col, luma(s.col) > .5 ? DARK : PALE, sheet(uv).r);
   } else if (${paint('CUT')}) { vec4 t = sheet(vUv); if (t.a < .5) discard; s.col = mix(mix(s.col, PALE, t.r), uInk, t.g * .8); }
-  else if (${paint('STRIPE')}) { float x = (vRest.x + vRest.y) / vArg, b = band(x, .5); s.col = mix(s.col, PALE, b); if (fwidth(x) < .18) s.id += 41. * step(.5, b); }
+  else if (${paint('STRIPE')}) { float x = (vRest.x + vRest.y) / (vArg > 2. ? vArg / 8. : vArg), b = band(x, .5); s.col = mix(s.col, PALE, b); if (fwidth(x) < .18) s.id += 41. * step(.5, b); }
   else if (${paint('CHECK')}) {
     vec2 c = vec2(abs(vNrm.x) > .6 ? vRest.z : vRest.x, vRest.y) / .11; float f = max(fwidth(c.x), fwidth(c.y)), k = mod(floor(c.x) + floor(c.y), 2.); s.col = mix(mix(DARK, PALE, k), mix(DARK, PALE, .5), smoothstep(.3, .8, f)); if (f < .25) s.id += 29. * k;
   } else if (${paint('LAMP')}) {
@@ -188,7 +188,7 @@ export const PAINTING = /* glsl */`
   } else if (${paint('GLASS')}) {
     float g = fract((vRest.x * .7 + vRest.y + vRest.z * .45) * .8 + vInst.x), lit = step(.5, vArg) * uNight; s.col = mix(mix(vec3(.30, .38, .60), uSkyMid * .8, .35), PALE, .28 * step(.62, g) * step(g, .80) + .28 * step(.86, g) * step(g, .91));
     s.col = mix(s.col, uLamp, lit); s.emis = lit * .8;
-  } else if (${paint('WATER')}) { float x = vUv.x * 7. + vPart * 5., y = vUv.y * 2.2 - uTime * 4.5, k = step(.58, vnoise(vec2(floor(x) * 3.7, y + floor(x) * 1.3))); s.col = mix(s.col, vec3(.60, .82, .92), k * .8); if (fwidth(x) < .4) s.id += 17. * k; s.emis = .25; }
+  } else if (${paint('WATER')}) { float x = vUv.x * 7. + vPart * 5., y = vUv.y * 2.2 - uTime * 4.5, k = step(.58, vnoise(vec2(floor(x) * 3.7, y + floor(x) * 1.3))); s.col = mix(s.col, vec3(.60, .82, .92), k * .8); if (fwidth(x) < .4) s.id += 17. * k; s.emis = .25; s.flags = 0.; }
   else if (${paint('AWNING')}) {
     float x = vUv.x * vArg, c = fract(x) * 2. - 1., b = mod(floor(x), 2.); if (vUv.y < 1. - sqrt(1. - c * c)) discard;
     s.col = mix(s.col, PALE, b); if (fwidth(x) < .3) s.id += 11. * floor(x);
@@ -198,6 +198,7 @@ export const PAINTING = /* glsl */`
   } else if (${paint('SLATS')}) { float y = vRest.y / vArg, f = fract(y), px = fwidth(y); s.col *= .96 + .08 * h11(floor(y) + vInst.x * 50.); if (px < .5) { float k = step(f, .16); s.col = mix(s.col, s.col * vec3(.50, .40, .48), k); if (px < .12) s.id += 23. * floor(y) + 3. * k; } }
   else if (${paint('FRUIT')}) { s.col = mix(s.col, s.col * vec3(1.02, 1.16, 1.25), vPart); s.col = mix(s.col, PALE, .75 * smoothstep(.94, .97, dot(s.n, normalize(vec3(.35, .75, .55))))); }
   else if (${paint('THIN')}) s.flags = 0.;
+  s.col *= 1. + .24 * max(s.n.z, 0.) * (1. - .5 * uNight);           // the road throws some light back at whatever faces you: you mostly see these against the sun
 `;
 
 let solid = null;

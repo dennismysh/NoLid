@@ -1,8 +1,8 @@
 // The mug. It is the health bar, so it is drawn to be read at a glance and very small: a thick glass, dark coffee
 // with a bright line of crema on top, and a surface that leans exactly as the simulation says.
 //
-// The base stands on the group's origin and the handle points to +x, toward the runner's body, so that nothing
-// covers the glass. It hangs on barista.mugAnchor. Whatever the body does, the arm keeps the mug upright.
+// The base stands on the group's origin and the handle points to +x, away from the runner's head: the fist closes on
+// `grip` and nothing covers the glass. It hangs on barista.mugAnchor. Whatever the body does, the arm keeps the mug upright.
 import * as THREE from '../../vendor/three.min.js';
 import { Kit } from '../gfx/kit.js';
 import { ink, shadowOf, FLAG } from '../gfx/material.js';
@@ -11,6 +11,7 @@ import { FULL_ML } from '../sim/kinds.js';
 import { buildMorph, CUP, RING } from './donut.js';
 
 const PART = { WALL: 1, TOP: 2, SIDE: 3, RIM: 4, INNER: 5, FLOOR: 6, HANDLE: 7 };       // limb codes
+const CHASE_SIZE = 1.25;
 const FULL_Y = .246;                                             // where the coffee stands in a full mug
 const glsl = x => x.toFixed(4);
 
@@ -89,7 +90,7 @@ const SURFACE = /* glsl */`
     s.col = mix(s.col, mix(CREMA, FOAM, smoothstep(.45, .95, up)), aa(deep - band));
   } else {
     if (vRaw < .0015) discard;                                   // the floor of the glass shows where the coffee has left it
-    s.id = px > .004 ? 207. : 211.; float r = length(vQ), lift = clamp((vTop - uFill) / max(uWave.w, .01), -1., 1.);
+    s.id = px > .0036 ? 207. : 211.; float r = length(vQ), lift = clamp((vTop - uFill) / max(uWave.w, .01), -1., 1.);
     // latte art: a heart that always faces you, dragged about by the wave and pulled apart by it
     vec2 h = vec2(dot(vQ, rt), -dot(vQ, eh) * .74); float cs = cos(uArt.z), sn = sin(uArt.z); h = mat2(cs, sn, -sn, cs) * (h - vec2(dot(uArt.xy, rt), -dot(uArt.xy, eh) * .74));
     h.x += h.y * dot(uArt.xy, rt) * 1.6; h += (vec2(vnoise(h * 3.1 + uArt.xy * 4.), vnoise(h * 3.1 + 40. - uArt.xy * 4.)) - .5) * uArt.w * 1.1;
@@ -118,7 +119,7 @@ const STEAM_W = /* glsl */`
 
 export class Mug {
   constructor(engine) {
-    this.engine = engine; this.group = new THREE.Group(); this.body = new THREE.Group(); this.group.add(this.body); this.group.name = 'mug';
+    this.engine = engine; this.group = new THREE.Group(); this.body = new THREE.Group(); this.size = 1; this.group.add(this.body); this.group.name = 'mug';
     /** Where the hand closes, in the mug's own space: the middle of the handle. */
     this.grip = new THREE.Vector3(.236, .155, 0);
     const v4 = () => new THREE.Vector4(), U = this.u = { uWave: { value: v4() }, uLobe: { value: new THREE.Vector2() }, uFill: { value: FULL_Y }, uEye: { value: new THREE.Vector3(0, 1, 3) }, uDrip: { value: [v4(), v4(), v4()] }, uArt: { value: v4() }, uStain: { value: 0 }, uMorph: { value: 0 }, uFace: { value: 1 }, uTwist2: { value: 0 } };
@@ -167,6 +168,9 @@ export class Mug {
   /** World position of the rim in a world direction (0 = right, a quarter turn = toward the camera). */
   rim(ang, out = new THREE.Vector3()) { this.body.updateWorldMatrix(true, false); const e = this.body.matrixWorld.elements, s = Math.hypot(e[0], e[1], e[2]); return out.set(e[12] + e[4] * CUP.rim + Math.cos(ang) * CUP.R1 * s, e[13] + e[5] * CUP.rim, e[14] + e[6] * CUP.rim + Math.sin(ang) * CUP.R1 * s); }
 
+  /** World position of the middle of the mouth. */
+  mouth(out = new THREE.Vector3()) { this.body.updateWorldMatrix(true, false); const e = this.body.matrixWorld.elements; return out.set(e[12] + e[4] * CUP.rim, e[13] + e[5] * CUP.rim, e[14] + e[6] * CUP.rim); }
+
   event(e, run) {
     if (e.type === 'land') this.squashV -= (e.hard ? 3.4 : 2.0);
     if (e.type === 'jump') this.squashV += 1.5;
@@ -205,14 +209,17 @@ export class Mug {
 
     // squash and stretch, on a spring
     this.squashV += (-this.squash * 900 - this.squashV * 26) * dt; this.squash = clamp(this.squash + this.squashV * dt, -.22, .2);
-    this.body.scale.set(1 - this.squash * .5, 1 + this.squash, 1 - this.squash * .5);
+    // During a run it is drawn larger than life, growing out of the hand so that the handle stays in the fist; for the close-ups it eases back.
+    this.size = damp(this.size, run.started && !run.over ? CHASE_SIZE : 1, 1.6, dt); const wide = this.size * (1 - this.squash * .5), tall = this.size * (1 + this.squash);
+    this.body.scale.set(wide, tall, wide); this.body.position.set(this.grip.x * (1 - wide), this.grip.y * (1 - tall), 0);
     this._lidStep(run, dt); this._donutStep(run, dt); this._steamStep(run, dt);
   }
 
   /** The arm is a gimbal: the mug stays upright in the world, and leans a little into what the coffee is doing. */
   _upright(run, dt) {
     const g = this.group, p = g.parent; g.rotation.set(0, 0, 0); const c = run.coffee;
-    if (p) { p.updateWorldMatrix(true, false); p.getWorldQuaternion(Q1); UP.set(0, 1, 0).applyQuaternion(Q1); const keep = 1 - smooth(.35, .1, UP.y); Q2.setFromUnitVectors(UP, UP2.set(0, 1, 0)).slerp(QI, 1 - keep); g.quaternion.copy(Q1).invert().multiply(Q2).multiply(Q1); }
+    if (p) { p.updateWorldMatrix(true, false); p.getWorldQuaternion(Q1); UP.set(0, 1, 0).applyQuaternion(Q1); const keep = run.over ? 0 : 1 - smooth(.35, .1, UP.y);      // at the end it is tipped out on purpose: follow the hand
+      Q2.setFromUnitVectors(UP, UP2.set(0, 1, 0)).slerp(QI, 1 - keep); g.quaternion.copy(Q1).invert().multiply(Q2).multiply(Q1); }
     this.lean[0] = damp(this.lean[0], clamp(c.tiltX / c.limit, -1, 1) * .10, 12, dt); this.lean[1] = damp(this.lean[1], clamp(c.tiltZ / c.limit, -1, 1) * .07, 12, dt);
     // that lean is in world directions: turn about world z and x, seen from inside the group
     g.updateWorldMatrix(true, false); const m = g.matrixWorld.elements, s = Math.hypot(m[0], m[1], m[2]) || 1; AX.set(this.lean[0] * m[2] - this.lean[1] * m[0], 0, this.lean[0] * m[10] - this.lean[1] * m[8]).divideScalar(s); const an = AX.length();
@@ -238,7 +245,7 @@ export class Mug {
   _steamStep(run, dt) {
     const c = run.coffee, m = this.body.matrixWorld.elements, P = this.past, N = 48; if (!this.warm) { for (let i = 0; i < N; i++) { P[i * 3] = m[12]; P[i * 3 + 1] = m[13]; P[i * 3 + 2] = m[14]; } this.warm = true; }
     this.pastT += dt; while (this.pastT >= 1 / 60) { this.pastT -= 1 / 60; this.pastAt = (this.pastAt + 1) % N; const i = this.pastAt * 3; P[i] = m[12]; P[i + 1] = m[13]; P[i + 2] = m[14]; }
-    const back = clamp(run.v / 20) * .42; for (let j = 0; j < 8; j++) { const t = j / 7, i = ((this.pastAt - Math.round(t * 26) + N) % N) * 3; this.trail[j].set((P[i] - m[12]) * .85, (P[i + 1] - m[13]) * .6, (P[i + 2] - m[14]) * .85 + back * t * t); }
+    const back = clamp(run.v / 20) * .42; for (let j = 0; j < 8; j++) { const t = j / 7, i = ((this.pastAt - Math.round(t * 26) + N) % N) * 3; this.trail[j].set(clamp((P[i] - m[12]) * .85, -.5, .5), clamp((P[i + 1] - m[13]) * .5, -.16, .16), (P[i + 2] - m[14]) * .85 + back * t * t); }
     const lidded = run.lid > 0 ? .45 : 1; this.puff.value = damp(this.puff.value, c.level > .02 ? (.55 + .45 * c.level) * lidded * (1 - this.morph) : 0, 4, dt); this.steam.visible = this.puff.value > .02;
   }
 }

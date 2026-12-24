@@ -9,7 +9,7 @@
 // iArt: x arch (0 flat, 1 round, 2 shallow) · y surround (0 sill only, 1 frame, 2 lintel, 3 hood, 4 toothed stone)
 //       z panes: across + 8 × down (+ 64: a transom at three quarters) · w ART flags
 // iPal: wall, trim, accent (shutters, sashes of some), roof
-import { cityInk, PART } from './mason.js';
+import { cityInk, PART, DEPTH } from './mason.js';
 
 export const ART = { SHUTTERS: 1, BOXES: 2, BELTS: 4, QUOINS: 8, BRICK: 16, PIERS: 32, NOBLE: 64, ENDWIN: 128, IVY: 256, DARKSASH: 512, ODD: 1024, BANDED: 2048, FEWWIN: 4096, SMALLTOP: 8192 };
 /** Uniforms every city material shares. uS: metres run, so that patterns seen in the mirror of a window stay put. */
@@ -202,7 +202,7 @@ export const masonryInk = () => cityInk({
   name: 'masonry', uniforms: CITY, fdecl: TOOLS + WALL + PARTS_PLAIN(ATTIC), surface: /* glsl */`
   int part = int(vPart + .5); vec3 dl = fwidth(vLocal) + 1e-4; vec2 du = fwidth(vUv) + 1e-4;
   if (part == ${PART.FRONT}) { float q = vUv.x, W = vFit.x - 2. * q; masonry(s, vLocal.x + W * .5, W, q > .1 ? max(1., floor(W / vFit.x * vWin.x + .3)) : vWin.x, dl.xy, 0, V); }
-  else if (part == ${PART.END}) { float D = 14., bw = vFit.x / vWin.x; masonry(s, -vLocal.z, D, max(1., floor(D / bw + .5)), dl.zy, 1, V); }
+  else if (part == ${PART.END}) { float D = ${DEPTH.toFixed(1)}, bw = vFit.x / vWin.x; masonry(s, -vLocal.z, D, max(1., floor(D / bw + .5)), dl.zy, 1, V); }
   else if (part == ${PART.PANEL}) masonry(s, vUv.x, vUv.y, max(1., floor(vUv.y / 2.1 + .35)), vec2(du.x, dl.y), 2, V);
   else plainPart(s, part, dl, du, V);
 ` });
@@ -288,7 +288,7 @@ export const modernInk = () => cityInk({
   name: 'modern', uniforms: CITY, fdecl: TOOLS + MODERN + PARTS_PLAIN(), surface: /* glsl */`
   int part = int(vPart + .5); vec3 dl = fwidth(vLocal) + 1e-4; vec2 du = fwidth(vUv) + 1e-4;
   if (part == ${PART.FRONT}) { float W = vFit.x - 2. * vUv.x; modern(s, vLocal.x + W * .5, W, dl.xy, true, V); }
-  else if (part == ${PART.END}) modern(s, -vLocal.z, 14., dl.zy, false, V);
+  else if (part == ${PART.END}) modern(s, -vLocal.z, ${DEPTH.toFixed(1)}, dl.zy, false, V);
   else if (part == ${PART.GLASS}) { s.col = raw(mix(mirrored(s.n, V, vec2(0.)), rgb(vPal.w), .2), s.n); s.id = 1. + floor(vInst.x * 197.) + vFid * 7.; }
   else plainPart(s, part, dl, du, V);
 ` });
@@ -297,7 +297,7 @@ export const showInk = () => cityInk({
   name: 'show', uniforms: CITY, fdecl: TOOLS + SHOW + PARTS_PLAIN(), surface: /* glsl */`
   int part = int(vPart + .5); vec3 dl = fwidth(vLocal) + 1e-4; vec2 du = fwidth(vUv) + 1e-4; bool hall = vArt.x > .5;
   if (part == ${PART.FRONT}) { if (hall) market(s, vLocal.x + vFit.x * .5, vLocal.y, vFit.x, dl.xy, V, true); else cinema(s, vLocal.x, vLocal.y, dl.xy, V); }
-  else if (part == ${PART.END}) { if (hall) market(s, -vLocal.z, vLocal.y, 14., dl.zy, V, false); else { s.col = rgb(vPal.x) * .97; s.id = 1. + floor(vInst.x * 197.); } }
+  else if (part == ${PART.END}) { if (hall) market(s, -vLocal.z, vLocal.y, ${DEPTH.toFixed(1)}, dl.zy, V, false); else { s.col = rgb(vPal.x) * .97; s.id = 1. + floor(vInst.x * 197.); } }
   else if (part == ${PART.BULBS}) bulbs(s, vUv, du, 1. + floor(vInst.x * 197.) + vFid);
   else plainPart(s, part, dl, du, V);
 ` });

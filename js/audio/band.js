@@ -49,7 +49,7 @@ export class Band {
     const S = this.section, i = this.bar, M = S.meter, a = i * M, rest = this.mode === 'rest', loose = rest ? 0 : clamp(1 - run.chaos.order), R = this.rng;
     // the city starts or stops waltzing: finish this pair of bars, then change step
     if (!rest && (S.meter === 3) !== !!run.chaos.waltz && i % 2 === 1 && S.bars === 8 && i < 7) S.bars = i + 1;
-    const last = i === S.bars - 1; if (last) { this.after = this.plan(run); this.after.q0 = S.q0 + S.bars * M; }
+    const last = i === S.bars - 1; if (last) { if (!this.after || this.after.meter !== (!rest && run.chaos.waltz ? 3 : 4)) this.after = this.plan(run); this.after.q0 = S.q0 + S.bars * M; }
     const q0 = S.q0 + a, s = rest ? 0 : run.s, at = q => (a + q < S.bars * M ? S.at((a + q) * 2) : this.after ? this.after.chords[0] : S.at((a + q) * 2));
     const chords = S.chords.filter(c => c.q < a + M && c.q + c.len > a); for (const c of chords) c.at = c.q - a;
     const bpm = rest ? 100 : clamp(clock.rate * 60, 120, 230), x = rest ? .5 : foresee(run.chaos), mark = rest ? null : mean(run.chaos.phases);
@@ -85,14 +85,21 @@ export class Band {
     this.singer.play(b, put, 'vibes', mine, .58, true); if (b.idx % 2 === 0) put('drums', 0, 'swirl' + R.int(3), 1, .13, ''); if (b.idx % 2 === 1) put('drums', 2, 'swirl' + R.int(3), 1, .10, '');
   }
 
+  /** After a jump in time (unmuted, or a very long frame) pick the music up at the next bar line instead of playing everything that was missed. */
+  catchUp(q) {
+    if (!this.section || this.section.q0 + this.bar * this.section.meter > q - .6) return; this.hush(); if (q - this.section.q0 > 128) { this.q0 = Math.ceil(q / 8) * 8; this.section = this.after = null; this.bar = 0; return; }
+    while (this.section.q0 + this.bar * this.section.meter < q) { const S = this.section; if (++this.bar >= S.bars) { this.after = null; this.q0 = S.q0 + S.bars * S.meter; this.bar = 0; this.section = this.plan(this.run); this.section.q0 = this.q0; } }
+  }
+
   add(who, q, what, len, v, how, cents) {
     const n = this.spare.pop() || {}; n.who = who; n.q = q; n.what = what; n.len = len; n.v = v; n.how = how || ''; n.cents = cents || 0;
     let i = this.queue.length; while (i > 0 && this.queue[i - 1].q > q) i--; this.queue.splice(i, 0, n);
   }
   /** Keep a bar's lead on the music, and pass on everything due before `horizon` (audio time). */
   update(clock, run, horizon) {
-    if (this.mode === 'off' || !this.song) return; if (!this.section) { this.section = this.plan(run, true); this.section.q0 = this.q0; }
+    this.run = run; if (this.mode === 'off' || !this.song) return; if (!this.section) { this.section = this.plan(run, true); this.section.q0 = this.q0; }
     for (let i = 0; i < 3 && clock.reaches(this.section.q0 + this.bar * this.section.meter - 1.1, clock.t); i++) this.write(run, clock);
+    const S = this.section; if (!this.after && this.bar === S.bars - 1 && clock.reaches(S.q0 + (this.bar - .6) * S.meter, clock.t)) this.after = this.plan(run);        // the next eight bars, in a frame of their own
     while (this.queue.length && clock.reaches(this.queue[0].q, horizon)) {
       const n = this.queue.shift(), t = clock.at(n.q); if (n.who !== 'drums' && n.how !== 'swell') this.sounding = n;
       if (this.log) this.log.push({ who: n.who, q: n.q, t, what: n.what, len: n.len, v: n.v, how: n.how, cents: n.cents });

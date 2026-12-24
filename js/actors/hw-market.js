@@ -65,7 +65,7 @@ export function cart() {
   k.paint(C.cream).sign('nocoffee', [.92, .48], { at: [0, .70, .806] });
   // on the counter: a pot of something steaming, buns under a dome, pretzels on a rail
   k.paint(C.steel).cyl(.15, .15, .22, { at: [-.36, 1.14, .52], seg: 11 }).cyl(.165, .165, .03, { at: [-.36, 1.255, .52], seg: 11 }); k.paint(C.coral).ball(.03, { at: [-.36, 1.29, .52], seg: 6, rings: 4 });
-  for (let i = 0; i < 4; i++) k.part({ move: MOVE.PUFF, at: [-.36, 1.34, .52], v: [.42, .85, 1.5], rnd: i / 4 }, () => k.paint('#fffdf6').ball([.10, .085, .085], { at: [-.36, 1.34, .52], seg: 7, rings: 5 }));
+  for (let i = 0; i < 4; i++) k.part({ move: MOVE.PUFF, at: [-.36, 1.34, .52], v: [.42, .62, 1.1], rnd: i / 4 }, () => k.paint('#fffdf6', { as: PAINT.THIN }).ball([.085, .06, .07], { at: [-.36, 1.34, .52], seg: 7, rings: 5 }));
   [[.10, .62], [.36, .62], [.23, .42], [.23, .55]].forEach(([x, z], i) => k.part({ move: FLY, at: [x, i === 3 ? 1.20 : 1.08, z], v: [x * 3, 4 + i, .9], rnd: .13 + i * .21 }, () => k.paint('#e6a45a').ball([.115, .08, .10], { at: [x, i === 3 ? 1.18 : 1.075, z], seg: 9, rings: 5 })));
   k.paint(C.cream).cyl(.028, .028, 1.12, { at: [0, 1.55, -.15], seg: 7, open: true }); k.paint(C.brass).bar([-.46, 1.60, -.06], [.46, 1.60, -.06], .018);
   const pretzel = []; for (let i = 0; i < 22; i++) { const t = i / 22 * Math.PI * 2; pretzel.push([.060 * (Math.sin(t) + 2 * Math.sin(2 * t)) * .72, .060 * (Math.cos(t) - 2 * Math.cos(2 * t)) * .72, -.018 * Math.sin(3 * t)]); }     // a trefoil knot: the only honest pretzel
@@ -82,7 +82,7 @@ export function stall() {
   const pile = (x0, colour, r, nx, seed) => {                // a cannonball stack, leaving out the ones nobody can see
     let n = 0; for (let level = 0; level < 4; level++) for (let j = 0; j < 4 - level; j++) for (let i = 0; i < nx - level; i++) {
       if (!(j === 3 - level || i === 0 || i === nx - level - 1) || (j === 0 && level < 2)) continue; const x = x0 + (i - (nx - level - 1) / 2) * r * 2.04, z = .02 + (j - (3 - level) / 2) * r * 2.04 + .02, y = 1.0 + r * .7 + level * r * 1.44 - (z - .04) * .22, f = (n++ * .618 + seed) % 1;
-      k.fruit(x, y, z, r, f, [x * .9 + (f - .5) * 3, 2.4 + 4 * f, .5 + .7 * ((f * 7) % 1)], colour);
+      k.fruit(x, y, z, r, f, [(f - .5) * 5 - x * .6, 1.2 + 3.4 * ((f * 5) % 1), .42 * ((f * 7) % 1) - .16], colour);   // over the counter, toward you
     }
   };
   pile(-.98, '#ffd34f', .092, 5, .1); pile(0, C.orange, .118, 5, .5); pile(1.0, '#ef6a55', .092, 5, .8);

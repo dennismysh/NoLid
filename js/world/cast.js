@@ -19,7 +19,7 @@ export const HELD = { NONE: 0, CUP: 1, PHONE: 2, SHOPPING: 3, PAPER: 4, BOXES: 5
 export const CUFF = { LONG: 0, CROPPED: 1, SHORTS: 2, BARE: 3 };
 export const SLEEVE = { LONG: 0, HALF: 1, SHORT: 2, NONE: 3 };
 export const CLOTH = { NONE: 0, SKIRT: 1, COAT: 2, APRON: 3 };
-export const PRINT = { PLAIN: 0, STRIPES: 1, BUTTONS: 2, DOTS: 3, BIB: 4, SUIT: 5, CHECKS: 6 };
+export const PRINT = { PLAIN: 0, STRIPES: 1, BUTTONS: 2, DOTS: 3, BIB: 4, SUIT: 5, CHECKS: 6, YELLOW: 7 };
 
 /** Colours are columns of the swatch sheet; accent 0–15 is a TOP colour, 16–31 a BOTTOM colour. */
 export const paintOf = c => c.skin + 8 * c.hair + 128 * c.top + 2048 * c.bottom + 32768 * c.shoe + 262144 * c.accent;
@@ -32,7 +32,7 @@ const HY = 1.61;                                             // centre of the he
 // ---- cutting the cloth ------------------------------------------------------------------------------------------------
 /** A Kit that spends fewer triangles. people.js decides the shapes; `fine` decides how smoothly they are turned:
  *  2 for people close by, 1 for people far off, 0 for their shadows. */
-class Tailor extends Kit {
+export class Tailor extends Kit {
   constructor(fine) { super(); this.fine = fine; this.piece = 0; }
   flex(w = 0, limb = 0) { return super.flex(w, limb + this.piece * 8); }
   /** Everything in fn belongs to one piece of the wardrobe. */
@@ -45,7 +45,7 @@ class Tailor extends Kit {
   }
   ball(r, o = {}) {
     const big = Math.max(...[].concat(r)), f = this.fine; if (f < 2 && big < .06) return this;                    // hands, eyes and noses are for close-ups
-    const seg = big > .1 ? [5, 6, 11][f] : 5, rings = big > .1 ? [3, 4, 6][f] : big > .03 ? 3 : 2; return super.ball(r, { ...o, seg, rings: o.cut && f ? rings - 1 : rings });
+    const seg = big > .1 ? [5, 6, 11][f] : 5, rings = big > .1 ? [3, 4, 6][f] : big > .03 ? 3 : 2; return super.ball(r, { ...o, seg, rings: o.cut && f ? rings - 2 : rings });
   }
   pill(r, len, o = {}) { return super.pill(r, len, { ...o, rings: this.fine > 1 ? 2 : 1 }); }
   /** Legs and trunk come with seven rings; the ones hidden in shoes and collars can go, and from far off half the rest. */
@@ -80,26 +80,26 @@ function bodyGeometry(fine) {
   const k = new Tailor(fine), S = SLOT, white = (slot, o) => k.paint('#ffffff', { slot, ...o });
   person(k, { hairdo: 'bald', legs: 'trousers', sleeves: 'long', face: fine > 1 });
   if (fine) k.wear(PIECE.HAIR, 5, () => white(S.HAIR).ball([.156, .172, .165], { at: [0, HY + .022, -.014], cut: .47, rot: [-.32, 0, 0] }));
-  k.wear(PIECE.LOCKS, 5, () => white(S.HAIR).add(...unitBall([4, 6, 8][fine], [2, 3, 5][fine]), { one: true }));
+  k.wear(PIECE.LOCKS, 5, () => white(S.HAIR).add(...unitBall([4, 5, 8][fine], [2, 3, 5][fine]), { one: true }));
   const round = [5, 7, 10][fine], ring = (P, seg) => Kit.prototype.lathe.call(k, P, { seg });
-  k.wear(PIECE.CROWN, 5, () => { white(S.PARTY); ring(fine ? [[1, 0], [1, .45], [1, .8], [.001, 1]] : [[1, 0], [.001, 1]], round); });
+  k.wear(PIECE.CROWN, 5, () => { white(S.PARTY); ring(fine > 1 ? [[1, 0], [1, .45], [1, .8], [.001, 1]] : fine ? [[1, 0], [1, .62], [.001, 1]] : [[1, 0], [.001, 1]], round); });
   k.wear(PIECE.BRIM, 5, () => { white(S.PARTY); ring(fine > 1 ? [[1, -1], [1, 0], [.001, 0]] : [[1, 0], [.001, 0]], round + 1); });
   k.wear(PIECE.CLOTH, 6, () => { white(S.TOP); ring(fine > 1 ? [[1, 0], [1, .5], [1, 1]] : [[1, 0], [1, 1]], round + 1); });
   k.wear(PIECE.BAG, 0, () => { white(S.BAG); fine > 1 ? k.pebble([1, 1, 1], .2) : Kit.prototype.box.call(k, [1, 1, 1], { one: true }); });
   if (fine > 1) {
-    k.wear(PIECE.SCARF, 0, () => { white(S.PARTY); k.torus(.083, .042, { at: [0, 1.425, .005], seg: 7, tube: 4, scale: [1.05, 1, .95] }); k.box([.075, .26, .03], { at: [.05, 1.26, .125], rot: [-.12, 0, -.08], one: true }); });
+    k.wear(PIECE.SCARF, 0, () => { white(S.PARTY); k.torus(.083, .042, { at: [0, 1.425, .005], seg: 7, tube: 3, scale: [1.05, 1, .95] }); k.box([.075, .26, .03], { at: [.05, 1.26, .125], rot: [-.12, 0, -.08], one: true }); });
     k.wear(PIECE.MOUTH, 5, () => k.paint('#5a2338').ball([.026, .034, .012], { at: [0, HY - .085, .124] }));
     // things in the hand: the hand is at the origin
     k.wear(PIECE.CUP, 4, () => { k.paint('#fff6e4'); Kit.prototype.cyl.call(k, .032, .044, .115, { at: [0, .03, .02], seg: 7, open: true }); white(S.BAG); Kit.prototype.cyl.call(k, .0405, .043, .05, { at: [0, .03, .02], seg: 7, open: true }); k.paint('#ffffff'); Kit.prototype.cyl.call(k, .049, .043, .026, { at: [0, .1, .02], seg: 7 }); });
     k.wear(PIECE.PHONE, 4, () => k.paint('#2f2b46').box([.075, .15, .014], { at: [0, .04, 0], one: true }).paint('#cfe6ff', { emis: 1.5 }).card([.06, .12], { at: [0, .045, -.009], rot: [0, Math.PI, 0] }));
   }
   if (fine) {
-    for (const limb of [3, 4]) k.wear(PIECE.SHOPPING, limb, () => {
+    for (const limb of fine > 1 ? [3, 4] : [3]) k.wear(PIECE.SHOPPING, limb, () => {
       const kraft = limb === 3; (kraft ? k.paint('#d9ab74') : white(S.PARTY)); Kit.prototype.box.call(k, kraft ? [.25, .33, .13] : [.21, .27, .11], { at: [0, kraft ? -.24 : -.21, 0], one: fine < 2, skip: 'ny' });
       if (fine > 1) { k.paint('#fff6e4').box([.012, .1, .1], { at: [0, -.04, 0], one: true, skip: 'nypynznz' }); if (kraft) { k.paint('#e6a856'); Kit.prototype.pill.call(k, .034, .30, { at: [.05, .0, .02], rot: [.1, 0, -.28], seg: 5, rings: 1 }); k.paint('#7fae72').ball([.075, .09, .06], { at: [-.06, -.07, 0] }); } }
     });
     k.wear(PIECE.PAPER, 4, () => { k.paint('#f6efe0'); for (const sd of [1, -1]) k.box([.27, .38, .008], { at: [sd * .132, .05, -.028], rot: [0, sd * .22, 0], one: true, skip: 'pxnxpyny' }); });
-    k.wear(PIECE.BOXES, 4, () => { let y = -.03; [[.46, .27, .36, '#d8ac78'], [.37, .2, .3, '#7fb8b0'], [.4, .24, .33, '#e58f86'], [.24, .15, .22, '#f3e2bd']].forEach(([w, h, d, c], i) => { k.paint(c).box([w, h, d], { at: [(i % 2 - .5) * .035, y + h / 2, .17], rot: [0, (i % 2 - .5) * .24, 0], one: fine < 2, skip: fine < 2 ? 'nynz' : 'ny' }); y += h; }); });
+    k.wear(PIECE.BOXES, 4, () => { let y = -.03; [[.46, fine > 1 ? .27 : .70, .36, '#d8ac78'], [.37, .2, .3, '#7fb8b0'], [.4, .24, .33, '#e58f86'], [.24, .15, .22, '#f3e2bd']].filter((_, i) => fine > 1 || i % 3 === 0).forEach(([w, h, d, c], i) => { k.paint(c).box([w, h, d], { at: [(i % 2 - .5) * .035, y + h / 2, .17], rot: [0, (i % 2 - .5) * .24, 0], one: fine < 2, skip: 'ny' }); y += h; }); });
   } else {
     k.wear(PIECE.BOXES, 4, () => Kit.prototype.box.call(k, [.42, .84, .34], { at: [0, .4, .17], one: true }));
     k.wear(PIECE.UMBRELLA, 2, () => ring([[1, 0], [.001, 0]], 9));                                       // seen from the sun, an umbrella is a disc
@@ -185,6 +185,7 @@ const LOCAL = /* glsl */`
   int row = int(slot), accent = (tint >> 18) & 31, skin = tint & 7;
   int col_ = row == 1 ? skin : row == 2 ? (tint >> 7) & 15 : row == 3 ? (tint >> 11) & 15 : row == 4 ? (tint >> 3) & 15 : row == 5 ? (tint >> 15) & 7 : int(fract(inst.x * 7.31 + slot * .371) * 16.);
   if (what == CLOTH && cloth == 1) { row = 3; col_ = (tint >> 11) & 15; } if (what == CLOTH && cloth == 3) { row = 10; col_ = 0; }
+  if (row == 13) col_ = int[5](0, 2, 3, 4, 5)[int(fract(inst.x * 9.7) * 5.)];                    // no yellow umbrellas: yellow is taken
   if ((row == 15 && what != FLAG) || (what == BAG && bag == 5)) { row = accent < 16 ? 2 : 3; col_ = accent & 15; }
   float cut = -9.; int cuff = (wear >> 13) & 3, sleeve = (wear >> 15) & 3;
   if (what == BODY && row == 3) cut = cuff == 1 ? .24 : cuff == 2 ? .52 : cuff == 3 ? 1.2 : -9.;
@@ -237,7 +238,7 @@ const LOCAL = /* glsl */`
     }
     else if (what == MOUTH) { vec3 c = vec3(0., ${HY - .085}, .124); p = c + (p - c) * inst.w; }
     else if (what == SHOPPING) { float sd = part == 3 ? 1. : -1.; vec3 H = armOf(part == 3 ? iArmL : iArmR, sd).H; p = tipX(p, sin(ph) * .16 * amp * sd) + H + vec3(sd * (fat - 1.) * .12, 0., 0.); }
-    else if (what == PAPER || what == BOXES) { vec3 H = (armOf(iArmL, 1.).H + armOf(iArmR, -1.).H) * .5; if (what == BOXES) p.x += sin(ph) * .05 * amp * p.y * p.y; p = (what == PAPER ? tipX(p, -.25) : p) + H; }
+    else if (what == PAPER || what == BOXES) { vec3 H = (armOf(iArmL, 1.).H + armOf(iArmR, -1.).H) * .5; if (what == BOXES) p.x += sin(ph) * .05 * amp * p.y * p.y; p = (what == PAPER ? tipX(p, iBody.w) : p) + H; }
     else if (what > MOUTH) {                             // in the right hand
       vec3 H = armOf(iArmR, -1.).H; float tilt = iBody.w; vWho.x = what * 8 + part;
       if (what == UMBRELLA) {
@@ -273,6 +274,7 @@ vec3 sheet(float row, float col){ return texelFetch(uSwatch, ivec2(int(col), int
 const CLOTHES = /* glsl */`
   vec3 r = vRest; int what = vWho.x / 8, part = vWho.x - what * 8, print = vWho.y; float row = vTint.x, px = fwidth(r.y) + fwidth(r.x);
   if (r.y < vTint.w) { row = 1.; s.col = sheet(1., vTint.z); s.id += 3.; } else if (row > .5) s.col = sheet(row, vTint.y) * vCol;
+  if (print == 7 && (row == 2. || what == CROWN || what == BRIM)) { s.col = vec3(1., .785, .085); s.emis = 1.3; }                       // the customer's coat
   bool chest = what == BODY && part == 0 && row > 1.5, front = r.z > 0.; float cloth = what == CLOTH ? 1. : 0.;
   if (px < .035 && (chest || what == CLOTH || (what == BODY && part > 2 && part < 5 && row > 1.5))) {      // prints are for close by
     vec3 light = vec3(1., .96, .88), dark = sheet(3., 9.);

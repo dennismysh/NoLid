@@ -5,7 +5,7 @@ import { HAIR, HAT, BAG, HELD, CUFF, SLEEVE, CLOTH, PRINT } from './cast.js';
 // next to each other look good. Nobody in the city wears yellow: that belongs to the customer.
 export const OUTFITS = [
   [0, 9, 0, 7], [3, 8, 3, 0], [8, 6, 0, 10], [7, 0, 2, 4], [10, 5, 1, 14], [12, 7, 0, 13], [9, 5, 2, 5], [5, 8, 1, 7],
-  [13, 2, 0, 3], [14, 1, 5, 0], [15, 8, 3, 13], [6, 0, 0, 10], [11, 6, 2, 8], [4, 4, 0, 9], [7, 7, 3, 3], [3, 9, 0, 6],
+  [13, 2, 0, 3], [12, 1, 2, 0], [15, 8, 3, 13], [6, 0, 0, 10], [11, 6, 2, 8], [4, 4, 0, 9], [7, 7, 3, 3], [3, 9, 0, 6],
 ];
 export const OFFICE = [[8, 9, 1, 0], [4, 2, 1, 7], [5, 1, 3, 9], [15, 5, 3, 14], [8, 6, 3, 12], [13, 5, 1, 7]];
 
@@ -30,6 +30,25 @@ export const LOOKS = {
   jogger:  { size: [.98, 1.05], girth: [.9, 1.0], gait: [1.0, 1.08], tempo: 2, hair: [H.PONY, H.SHORT, H.CHIGNON], cuff: [CUFF.SHORTS], sleeve: [SLEEVE.NONE, SLEEVE.SHORT], print: [P.PLAIN], held: [0], run: true },
 };
 
+// ---- who turns up where, and how many: walkers per metre of street (both sidewalks), standers per block
+export const WALKERS = { quiet: .10, market: .26, works: .14, rush: .27, parade: .06, zoo: .17 };
+export const STANDERS = {
+  quiet:  { window: 1.4, reader: 1.2, cook: .4, dog: .8 },
+  market: { window: 3.5, cook: 1.2, reader: .6, dog: .8 },
+  works:  { watchers: 1.8, window: 1, reader: .6 },
+  rush:   { window: 1.5, reader: .8, cook: .5 },
+  parade: { filming: 1 },
+  zoo:    { filming: 2, window: 1, reader: .8, dog: .6 },
+};
+export const WHO = {
+  quiet:  ['gent', 'granny', 'summer', 'skirt', 'skirt', 'student', 'stork', 'shopper', 'painter', 'jogger', 'hood'],
+  market: ['shopper', 'shopper', 'shopper', 'granny', 'granny', 'summer', 'skirt', 'student', 'gent', 'painter', 'porter', 'courier', 'stork', 'child'],
+  works:  ['courier', 'hood', 'student', 'clerk', 'gent', 'gent', 'skirt', 'shopper'],
+  rush:   ['clerk', 'clerk', 'clerk', 'clerk', 'stork', 'skirt', 'courier', 'student', 'porter', 'jogger', 'shopper'],
+  parade: ['summer', 'skirt', 'gent', 'granny', 'student', 'painter', 'tourist', 'tourist', 'hood', 'shopper', 'stork'],
+  zoo:    ['tourist', 'tourist', 'summer', 'student', 'skirt', 'gent', 'painter', 'hood', 'child', 'stork'],
+};
+
 // ---- poses: where the hands are, in metres in the body's own frame (x to its left, y up, z forward). The last number
 // says how far the elbow sticks out. Shoulders are at (±.215, 1.36, 0) and an arm reaches .53.
 export const POSE = {
@@ -41,7 +60,9 @@ export const POSE = {
   text:    { L: [.10, 1.17, .30, .4],   R: [-.05, 1.20, .33, .4],   swing: 0 },
   film:    { L: [.06, 1.60, .37, .5],   R: [-.06, 1.60, .37, .5],   swing: 0 },
   shield:  { L: [.255, .845, .03, .1],  R: [-.20, 1.16, .23, .5],   swing: .8 },       // holding an umbrella
-  lid:     { L: [.255, .845, .03, .1],  R: [-.13, 1.79, .05, .8],   swing: .9 },       // a newspaper over the head
+  roof:    { L: [.14, 1.83, .06, .8],   R: [-.14, 1.83, .06, .8],   swing: 0 },       // a newspaper over the head
+  lower:   { L: [.17, .98, .30, .7],    R: [-.17, .98, .30, .7],    swing: 0 },
+  clap:    { L: [.05, 1.22, .32, .5],   R: [-.05, 1.22, .32, .5],   swing: 0 },
   read:    { L: [.15, 1.19, .34, .7],   R: [-.15, 1.19, .34, .7],   swing: 0 },
   carry:   { L: [.20, .98, .27, .3],    R: [-.20, .98, .27, .3],    swing: 0 },
   behind:  { L: [.05, .93, -.21, .9],   R: [-.05, .93, -.21, .9],   swing: 0 },

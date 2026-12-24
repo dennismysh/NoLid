@@ -148,6 +148,12 @@ export class Cast extends Pool {
   _count() { super._count(); this.shade.count = this.near; this.shade.visible = this.near > 0; if (this.pane) this.pane.count = this.live.length; this.group.visible = this.live.length > 0; }   // an empty cast costs no draw call
 }
 
+/** A curved sheet over a grid of A × B: fn(u, v) → { p, n, uv }. It faces whichever way its normals point. */
+export function surface(k, A, B, fn, o = {}) {
+  const V = [], T = [], w = B + 1; for (let i = 0; i <= A; i++) for (let j = 0; j <= B; j++) V.push({ g: 0, uv: [i / A, j / B], ...fn(i / A, j / B) });
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], tri = (a, b, c) => { const P = V[a].p, u = sub(V[b].p, P), v = sub(V[c].p, P), n = V[a].n, d = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2]; d < 0 ? T.push(a, c, b) : T.push(a, b, c); };
+  for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = i * w + j, b = a + w; tri(a, a + 1, b + 1); tri(a, b + 1, b); } return k.add(V, T, o);
+}
 /** A damped spring, stepped with its exact solution, so a slow frame can never blow it up. */
 export class Spring {
   constructor(hz = 3, damp = .25, x = 0) { this.w = hz * TAU; this.z = damp; this.x = x; this.v = 0; this.to = x; }

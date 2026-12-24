@@ -1,0 +1,35 @@
+<!DOCTYPE html><meta charset="utf-8"><title>hardware</title><style>html,body{margin:0;background:#fff}#c{width:260px;height:260px;display:block;position:absolute;left:-999px}</style><canvas id="c"></canvas><canvas id="sheet"></canvas>
+<script type="module">
+// All street hardware from the runner's eye. ?view=near|far|hit  &kinds=a,b  &hour=dawn|day|dusk|night  &boxes=1  &cols=6
+import { Stage } from './stage.js'; import { Kit } from '../js/gfx/kit.js'; import { solo } from '../js/gfx/pool.js'; import { person, walkInk } from '../js/gfx/people.js';
+import { Hardware } from '../js/actors/hardware.js'; import { encounter } from '../js/sim/run.js'; import { KINDS } from '../js/sim/kinds.js'; import { LANE } from '../js/config.js'; import { FLAG, U } from '../js/gfx/material.js'; import { variantOf } from '../js/actors/hw-ink.js';
+const Q = new URLSearchParams(location.search), view = Q.get('view') || 'near'; if (view === 'far') document.getElementById('c').style.cssText += ';width:390px;height:390px';   // the game's own pixels
+await Stage(async st => {
+  const hw = new Hardware(st.engine); st.scene.add(hw.group); const all = Object.keys(KINDS).filter(k => hw.handles(k)), kinds = Q.get('kinds') ? Q.get('kinds').split(',') : all;
+  const k = new Kit(); person(k, { hat: 'beanie', top: '#fff3dc', bottom: '#3b3f68', hair: '#5b3a2e', skin: '#efc3a2' }); const hero = solo(k.build(), { shadow: true, material: walkInk({ flags: FLAG.BOLD }) }); st.scene.add(hero);
+  const b = new Kit(); b.paint('#ff2f6e'); for (const u of [-.5, .5]) for (const v of [-.5, .5]) b.box([1, .012, .012], { at: [0, u, v] }).box([.012, 1, .012], { at: [u, 0, v] }).box([.012, .012, 1], { at: [u, v, 0] }); const cage = solo(b.build()); cage.visible = !!Q.get('boxes'); st.scene.add(cage);
+  const run = { t: 5, s: 100, v: 11, x: 0, y: 0, beat: 8.2, chaos: { phases: new Float32Array(48).fill(+(Q.get('phase') || .7) * 6.283) } };
+  const draw = (kind, o) => {                                // one cell: kind at o.d metres, or o.t seconds after the crash
+    hw.clear(); const K = KINDS[kind], lane = K.span === 1 ? (o.lane ?? 0) : K.span === 2 ? .5 : 0, e = encounter({ kind, at: 100 + (o.d ?? 0) + K.depth / 2, lane, m: o.m || 'still', w: { k: 0, dir: 1 }, seed: o.seed ?? .3 }); run.t = 5; run.s = 100; run.v = 11; run.x = o.x || 0; run.y = o.y || 0; hero.visible = o.t != null;
+    if (o.t != null) { e.s = e.at = 100 + K.depth / 2 + .2; hw.sync(run, 0, [e]); e.hit = 5; for (let i = 0; i < Math.round(o.t * 120); i++) { run.t += 1 / 120; run.v = 11 * (.52 + .48 * Math.exp(-9 * (run.t - 5))); run.s += run.v / 120; hw.sync(run, 1 / 120, [e]); } hero.position.x = run.x; }
+    hw.sync(run, 0, [e]); U.uTime.value = 3 + run.t; U.uBeat.value = o.beat ?? 8.2; cage.position.set(e.x, (K.h[0] + K.h[1]) / 2, run.s - e.s); cage.scale.set(K.span * LANE - .3, K.h[1] - K.h[0], K.depth); st.engine.render();
+  };
+  const cells = []; const eye = (h = 41, y = 1.75) => { st.look([0, 2.95, 5.5], [0, y, -8], h); };
+  if (view === 'near') for (const kd of kinds) cells.push([kd, () => { const K = KINDS[kd], big = Math.max(K.span * 1.7, K.h[1], 1.3), d = Math.min(10, 1.2 + big * 1.05); st.look([kd === 'hose' ? 0 : -1.0, 2.6, 4.2], [K.span === 2 ? .85 : 0, K.act === 'slide' ? 1.5 : K.h[1] * .45, -d - K.depth * .25], K.span === 3 ? 46 : 33); draw(kd, { d, seed: +(Q.get('seed') || .3) }); }]);
+  if (view === 'more') for (const kd of kinds) for (const [seed, m] of [[.05, 'still'], [.30, 'still'], [.55, 'oncoming'], [.80, 'away']]) cells.push([kd + ' ' + m, () => { st.look([-1.3, 2.6, 4.2], [0, KINDS[kd].h[1] * .45, -4 - KINDS[kd].h[1]], 34); draw(kd, { d: 2.5 + KINDS[kd].h[1], seed, m }); }]);
+  const seed = (v, back, from = 0) => { for (let s = .003 + from; s < 1; s += .0071) if ((v == null || variantOf(s, 3) === v) && (back == null || ((s * 13.7) % 1 < .5) === back)) return s; return .3; };
+  if (view === 'zoom') for (const [kd, d, o, fov, ty, tx] of [
+    ['car', 3, { seed: seed(0, false) }, 25, .75], ['car', 3, { seed: seed(1, false, .4) }, 25, .75], ['car', 3, { seed: seed(2, true, .2) }, 25, .75], ['car', 3, { seed: seed(0, true, .6) }, 25, .75], ['taxi', 3, { seed: seed(0, false) }, 25, .8], ['taxi', 3, { seed: .3, m: 'away' }, 25, .8],
+    ['van', 3, { seed: seed(0) }, 34, 1.3], ['van', 3, { seed: seed(1, null, .3) }, 34, 1.3], ['van', 3, { seed: seed(2, null, .5) }, 34, 1.3], ['bus', 3, { seed: .1, m: 'oncoming' }, 40, 1.5], ['bus', 3, { seed: .52, m: 'away' }, 40, 1.5], ['digger', 3, { seed: .5 }, 40, 1.3, .8],
+    ['hydrant', 2, { seed: .05 }, 16, .4], ['hydrant', 2, { seed: seed(1, null, .4), y: .95 }, 18, .5], ['trash', 2, {}, 17, .3], ['cones', 2, {}, 17, .3], ['manhole', 2, { x: 1.2 }, 17, .3], ['crates', 2, {}, 17, .3],
+    ['cart', 2, {}, 27, 1.2], ['stall', 3, { seed: .7 }, 40, 1.2, .8], ['scaffold', 3, {}, 30, 1.6], ['laundry', 3, { seed: .6 }, 42, 1.5], ['hose', 2, {}, 30, .2, .9], ['conerow', 2, {}, 28, .3, .8]])
+    cells.push([kd, () => { st.look([-1.5 + (tx || 0), 2.2, 4], [tx || 0, ty, -d], fov); draw(kd, { d, ...o }); }]);
+  if (view === 'far') { for (const d of [10, 30, 60]) for (const kd of kinds) cells.push([kd + ' ' + d, () => { eye(); cage.visible = d < 20; draw(kd, { d, seed: .62 }); cage.visible = false; const K = KINDS[kd], p = new st.THREE.Vector3(K.span === 2 ? .85 : 0, K.act === 'slide' ? 1.7 : K.h[1] * .5, -d - K.depth / 2).project(st.camera), c = { 10: 420, 30: 190, 60: 100 }[d]; return [390 + p.x * 390 - c / 2, 390 - p.y * 390 - c / 2, c]; }]);
+    for (const [kd, o] of [['puddle', { t: .06 }], ['puddle', { t: .14 }], ['puddle2', { t: .06 }], ['puddle2', { t: .14 }], ['cobbles', { d: -3 }]]) cells.push([kd, () => { eye(); draw(kd, o); return [180, 330, 420]; }]); }
+  if (view === 'hit') for (const kd of kinds) if (!/puddle|cobbles/.test(kd)) for (const t of [.06, .17, .34]) cells.push([kd + ' ' + t, () => { eye(52, 1.4); draw(kd, { t, seed: .62, x: KINDS[kd].span === 3 ? .4 : 0 }); }]);
+  st.cells = cells;
+}, { hour: 'dawn' });
+const cols = +(Q.get('cols') || 6), S = +(Q.get('size') || 260), cells = st.cells, cv = document.getElementById('sheet'), g = cv.getContext('2d'); cv.width = cols * S; cv.height = Math.ceil(cells.length / cols) * S; g.font = '13px sans-serif';
+cells.forEach(([name, fn], i) => { const crop = fn(); const x = i % cols * S, y = Math.floor(i / cols) * S; const C = document.getElementById('c'); crop ? g.drawImage(C, crop[0], crop[1], crop[2], crop[2], x, y, S, S) : g.drawImage(C, x, y, S, S); g.fillStyle = '#fff'; g.fillText(name, x + 6, y + 15); });
+const tri = {}; let sum = 0, all = []; for (const [id, p] of Object.entries(st.scene.children.find(c => c.children.length > 15).children.reduce((o, c, i) => (o[i] = c, o), {}))) { const n = p.children[0].geometry.index.count / 3; sum += n; all.push(Object.keys(KINDS)[0] && n); } console.log('triangles', sum, all.join(' '));
+</script>

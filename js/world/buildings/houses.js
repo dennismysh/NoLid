@@ -77,7 +77,7 @@ function apartment(k) {
   step(TOP, above(2), 1.35, -1.3); step(above(2), above(3), 2.7, -2.7);
   // somebody's garden on the setback
   for (const [x, dx, r] of [[-.5, .7, .55], [.5, -.75, .7], [.5, -1.9, .42]]) k.pin(x, TOP).as(P.PLAIN).paint('#d9805f').cyl(.22, .28, .4, { at: [dx, .85, -.62], seg: 7 }).paint('#fff', { slot: SLOT.LEAF }).ball(r, { at: [dx, 1.1 + r * .8, -.62], seg: 8, rings: 5 });
-  k.paint('#fff'); tank(k, .06, above(3), -6.5, 1.1); aerial(k, -.2, above(3), -4);
+  k.paint('#fff'); tank(k, .06, above(3), -5.6, 1.1); aerial(k, -.2, above(3), -4);
   // an awning's worth of canopy over the front door, and a few window boxes that hum in summer
   k.as(P.PLAIN).paint('#e9e4ea'); for (const [b, f, bit] of [[1, 2, 1], [3, 4, 1], [0, 5, 2], [2, 6, 2], [3, 1, 2], [1, 7, 1]]) k.only(bit).pin(bay(b), storey(f)).box([.72, .46, .5], { at: [0, 1.22, .22], skip: 'nz' }); k.only(0).paint('#fff');
 }
@@ -119,7 +119,7 @@ function office(k) {
 /** A glass tower on a two-storey foot, with a slanted top and a mast. */
 function tower(k) {
   k.paint('#fff').body({ y: [GROUND, storey(1)] }); k.pin([-.5, .5], storey(1)).as(P.TRIM).box([.2, .3, 3], { at: [0, .05, -1.4], skip: 'nz' });
-  const z = -1.7, b = -11.7, q = .8, h = 4.6; k.body({ y: [storey(1), TOP], z, inset: q, depth: 10, roof: -1 });
+  const z = -1.7, b = -8.7, q = .8, h = 4.6; k.body({ y: [storey(1), TOP], z, inset: q, depth: z - b, roof: -1 });
   k.as(P.GLASS).sheet([[q, 0, z, -.5, TOP], [-q, 0, z, .5, TOP], [-q, h, b, .5, TOP], [q, h, b, -.5, TOP]], [0, .9, .42]).sheet([[-q, 0, z, .5, TOP], [-q, 0, b, .5, TOP], [-q, h, b, .5, TOP]], [1, 0, 0]).sheet([[q, 0, b, -.5, TOP], [q, 0, z, -.5, TOP], [q, h, b, -.5, TOP]], [-1, 0, 0]);
   k.pin(.12, TOP).as(P.TRIM).box([.26, 5.4, .26], { at: [0, h + 1.4, b + 1.6], one: true }).box([.12, 3, .12], { at: [0, h + 5.4, b + 1.6], one: true }).as(P.PLAIN).paint('#ff7a66', { emis: 1 }).ball(.22, { at: [0, h + 7, b + 1.6], seg: 7 }).paint('#fff');
   for (const x of [.8, 2.4]) k.pin(-.5, storey(1)).as(P.PLAIN).paint('#fff', { slot: SLOT.LEAF }).ball(.62, { at: [x, .85, -.8], seg: 8, rings: 5 }).paint('#fff');
@@ -141,7 +141,7 @@ function cinema(k) {
 
 /** The market hall: three arches, a curved gable with a clock, and a lantern on the roof. */
 function hall(k) {
-  k.paint('#fff').body({ roof: -1 }); const h = 3.0, z1 = -5;
+  k.paint('#fff').body({ roof: -1 }); const h = 3.0, z1 = -4.45;
   k.as(P.TILES).sheet([[0, .1, -.4, -.5, TOP], [0, .1, -.4, .5, TOP], [0, h, z1, .5, TOP], [0, h, z1, -.5, TOP]], [0, .85, .52], [[0, 0], [12, 0], [12, 5.5], [0, 5.5]]);
   for (const s of [-1, 1]) k.as(P.WALL).sheet(s > 0 ? [[-.02, 0, 0, .5, TOP], [-.02, 0, 2 * z1, .5, TOP], [-.02, h, z1, .5, TOP]] : [[.02, 0, 2 * z1, -.5, TOP], [.02, 0, 0, -.5, TOP], [.02, h, z1, -.5, TOP]], [s, 0, 0]);
   k.pin([-.5, .5], TOP).as(P.TRIM).box([.4, .3, .8], { at: [0, .05, .05], skip: 'nz' });

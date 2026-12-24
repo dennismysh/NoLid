@@ -6,7 +6,7 @@
 //   busy   0..1, from the logistic map: how much happens in this bar        loose  0..1, how far the city is out of step
 // They write with put(who, q, what, length, loudness, how).
 import { mod12, voicing } from './theory.js';
-import { read } from './tune.js';
+import { read, FILLS } from './tune.js';
 import { clamp } from '../core/rng.js';
 
 const LOW = 28, HIGH = 51;
@@ -108,13 +108,15 @@ export class Pianist {
     }
     this.was = pattern; const hits = read(pattern), sparse = b.lead.length === 0;
     for (const [i, len] of hits) {
-      const odd = i & 1, q = (i >> 1) + (odd ? b.swing : 0), c = i === S - 1 ? b.next : b.chordAt((i + odd) / 2); let under = 99; for (const n of b.lead) if (n.midi && n.slot < i + len && n.slot + n.len > i) under = Math.min(under, n.midi);
-      if (c !== this.on || R.chance(.2)) this.grab(c, bassAt(q), under);
+      const odd = i & 1, q = (i >> 1) + (odd ? b.swing : 0), c = i === S - 1 ? b.next : b.chordAt((i + odd) / 2); let under = 99; const tune = []; for (const n of b.lead) if (n.midi && n.slot < i + Math.max(2, len) && n.slot + n.len > i) { under = Math.min(under, n.midi); tune.push(n.midi); }
+      if (c !== this.on || R.chance(.5) || this.hand.some(m => tune.some(n => Math.abs(m - n) === 1 || n - m === 13))) this.grab(c, bassAt(q), under, tune);
       const long = len > 2, v = (long ? .42 : .47) * R.range(.9, 1.08) * (.85 + .3 * b.energy) * (sung[i] === 2 ? .82 : 1) * (sparse ? 1.08 : 1);
       this.roll(put, q, this.hand, long ? len / 2 : b.feel === 'two' ? .8 : len > 1 ? .7 : .34, v, long && b.feel !== 'even' && R.chance(.4));
     }
+    // the tune takes a breath: say something short, high up, and get out of the way again
+    if (b.energy > .04 && !sung[S - 1] && !sung[S - 2] && !sung[S - 3] && R.chance(.10 + .34 * b.busy)) { let m = R.int(5) + 72, d = R.sign(); for (const [i, len] of read(R.pick(FILLS[M]))) { if (sung[i]) continue; const c = b.chordAt(i / 2); m = clamp(c.near(c.warm, m, d), 69, 82); if (R.chance(.3)) d = -d; put('keys', (i >> 1) + (i & 1 ? b.swing : 0), m, len * .45, R.range(.36, .46), ''); } }
   }
-  grab(c, bass, under) { this.hand = voicing(c, this.hand, { rng: this.rng, bass, bassWas: this.bass, under, spread: .35 }); this.bass = bass; this.on = c; }
+  grab(c, bass, under, tune) { this.hand = voicing(c, this.hand, { rng: this.rng, restless: c === this.on, bass, bassWas: this.bass, under, tune, spread: .35 }); this.bass = bass; this.on = c; }
   roll(put, q, hand, len, v, slow) { hand.forEach((m, i) => put('keys', q + (slow ? i * .055 : 0), m, len, v * (i === 3 ? 1.08 : i === 0 ? .92 : .86), '')); }
 }
 

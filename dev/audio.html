@@ -1,0 +1,33 @@
+<!DOCTYPE html><meta charset="utf-8"><title>No Lid: the sound desk</title>
+<style>body{font:15px/1.5 system-ui;background:#f7efe2;color:#33264a;margin:24px;max-width:860px}button{font:inherit;margin:2px;padding:4px 10px;border:1.5px solid #33264a;border-radius:9px;background:#fff}pre{white-space:pre-wrap}</style>
+<h1>The sound desk</h1><p>Plays a real run with nobody at the controls. <button id="go">Play</button> <label>start at <input id="s" type="number" value="0" step="100" style="width:6em"> m</label> <button id="stop">Spill it</button></p><p id="pads"></p><pre id="say"></pre>
+<script type="module">
+import { GameAudio } from '../js/audio/audio.js'; import { Run } from '../js/sim/run.js'; import { speedAt } from '../js/sim/pace.js'; import { FOLEY } from '../js/audio/foley.js'; import { Rng } from '../js/core/rng.js';
+const fresh = (seed, s) => { const run = new Run({ seed }); if (s) { run.s = s; run.vBase = speedAt(s); run.director.next = s + 60; } return run; };
+const $ = id => document.getElementById(id); let live = null;
+$('go').onclick = () => { const a = live?.a || new GameAudio(), run = fresh(Date.now() % 9999, +$('s').value); a.unlock(); a.setState('play', run); run.start(); const first = !live; live = { a, run }; if (!first) return; let last = performance.now(); const f = n => { const dt = Math.min(.05, (n - last) / 1000); last = n; const r = live.run; for (let t = 0; t < dt; t += 1 / 120) r.step(1 / 120); if (!live.spill && r.coffee.ml < 120) r.coffee.ml = 350; for (const e of r.drain()) a.event(e, r); a.update(r, dt); if (r.over && r.overT > 1.5 && a.state === 'play') a.setState('over', r); $('say').textContent = `${r.s.toFixed(0)} m, order ${r.chaos.order.toFixed(2)}, ${a.desk.live.length} voices ${a.dead ? 'ERROR ' + a.dead.stack : ''}`; requestAnimationFrame(f); }; requestAnimationFrame(f); };
+$('stop').onclick = () => { if (live) { live.spill = 1; live.run.coffee.ml = 0; setTimeout(() => live.spill = 0, 100); } };
+for (const n of Object.keys(FOLEY)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { live ||= { a: new GameAudio() }; live.a.unlock(); live.a.desk.play(n, live.a.desk.street, live.a.ctx.currentTime, .6); }; $('pads').append(b); }
+
+/** Render a scripted run offline. Channels: left, right, bass, drums, keys, lead, street, city. o: { seed, s, secs, order, spill (time), again (time), act (0..1), jitter } */
+window.__render = async o => {
+  const SR = 44100, off = new OfflineAudioContext(8, Math.round(SR * o.secs), SR); off.destination.channelInterpretation = 'discrete'; const M = off.createChannelMerger(8); M.connect(off.destination); const S = off.createChannelSplitter(2); S.connect(M, 0, 0); S.connect(M, 1, 1);
+  const inp = off.createGain(); inp.channelCount = 2; inp.channelCountMode = 'explicit'; inp.connect(S); const a = new GameAudio({ ctx: off, out: inp }); a.unlock(); a.bench.finish(); const tap = (n, ch) => { const g = off.createGain(); g.channelCount = 1; g.channelCountMode = 'explicit'; n.connect(g); g.connect(M, 0, ch); };
+  tap(a.desk.bass, 2); tap(a.desk.drums, 3); tap(a.desk.keys, 4); tap(a.desk.vibes, 5); tap(a.desk.horn, 5); tap(a.desk.street, 6); tap(a.desk.city, 7);
+  let run = fresh(o.seed, o.s), acc = 0, foot = -1, most = 0, spent = 0, worst = 0; const R = new Rng(77), falls = [], log = a.band.log = [], horns = a.street.log = [], events = {}, F = o.jitter ? 1 / 57 : 1 / 60, voices = []; a.setState('title', run); a.bench.finish(); if (!o.title) { a.setState('play', run); run.start(); }
+  const frame = t => {
+    if (o.again && t >= o.again && run.over) { run = fresh(o.seed + 1, 0); a.setState('play', run); run.start(); foot = -1; }
+    if (o.spill && Math.abs(t - o.spill) < F / 2) run.coffee.ml = 0; if (o.pause && t >= o.pause[0] && t < o.pause[1]) { if (a.state !== 'paused') a.setState('paused', run); return; } if (a.state === 'paused') a.setState('play', run);
+    if (R.chance((o.act ?? 1) * .028)) run.press(R.pick(['left', 'right', 'jump', 'jump', 'slide'])); acc += F;
+    while (acc >= 1 / 120) { const b0 = run.beat * 2; if (o.safe) run.grace = 1; run.step(1 / 120); acc -= 1 / 120; if (o.order != null) { run.chaos.order = o.order; if (o.order === 1) run.chaos.phases.fill(run.beat * 6.283); } if (!run.over && !(o.spill && t >= o.spill) && run.coffee.ml < (o.keep ?? 90)) run.coffee.ml = o.refill ?? 350; const b1 = run.beat * 2, f = Math.floor(b1); if (f !== foot) { foot = f; falls.push([f, t - acc - (b1 - f) / Math.max(1e-6, b1 - b0) / 120]); } }
+    for (const e of run.drain()) { events[e.type] = (events[e.type] || 0) + 1; a.event(e, run); } if (run.over && run.overT > 1.5 && a.state === 'play') a.setState('over', run);
+    const z = performance.now(); a.update(run, F); const d = performance.now() - z; spent += d; if (t > 1) worst = Math.max(worst, d); most = Math.max(most, a.desk.live.length); if (Math.abs(t * 2 - Math.round(t * 2)) < F) voices.push(a.desk.live.length);
+  };
+  frame(0); for (let i = 1; i * F < o.secs - .02; i++) off.suspend(i * F).then(() => { try { frame(i * F); } catch (e) { a.dead ||= e; } off.resume(); });
+  const z = performance.now(), buf = await off.startRendering(), took = performance.now() - z; let bad = 0; const n = buf.length, half = n >> 1, out = new Int16Array(n * 2 + half * 6), q = x => Math.max(-32767, Math.min(32767, Math.round(x * 32767)));
+  for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) { if (!Number.isFinite(d[i])) bad++; out[i * 2 + c] = q(d[i]); } } for (let c = 0; c < 6; c++) { const d = buf.getChannelData(c + 2); for (let i = 0; i < half; i++) out[n * 2 + i * 6 + c] = q((d[2 * i] + d[2 * i + 1]) / 2); }
+  window.__bytes = new Uint8Array(out.buffer); return { n, half, bytes: window.__bytes.length, bad, dead: a.dead ? String(a.dead.stack || a.dead) : null, ms: Math.round(took), script: +(spent / (o.secs * 60)).toFixed(3), worst: +worst.toFixed(1), most, voices, events, falls, notes: log.filter(e => !e.bar).map(e => [e.who, e.q, e.t, e.what, e.len, e.v]), bars: log.filter(e => e.bar).map(e => [e.q, e.part, e.role, e.feel, e.chords.map(c => c[1]).join(' ')]), horns: horns.map(h => [h.t, h.midi, h.chord.name, h.chord.has(h.chord.good, h.midi), h.order]), s: run.s, heat: run.chaos.heat };
+};
+window.__chunk = i => { const b = window.__bytes.subarray(i * 750000, (i + 1) * 750000); let s = ''; for (let k = 0; k < b.length; k += 8190) s += String.fromCharCode.apply(null, b.subarray(k, k + 8190)); return btoa(s); };
+window.__ready = true;
+</script>
