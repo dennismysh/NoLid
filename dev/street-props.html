@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>street props</title><style>html,body{margin:0;height:100%}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// The catalogue of street furniture, on shelves. ?names=bench,bikes:1,cafe:1  &gap=3 &rows=2 &turn=.4
+import { Stage } from './stage.js'; import { PROPS, stampOf } from '../js/world/props.js'; import '../js/world/overhead.js'; import { Strip } from '../js/world/strip.js'; import { streetInk, streetUniforms } from '../js/world/streetink.js';
+await Stage(async st => {
+  const q = st.params, U = streetUniforms(), names = (q.get('names') || Object.keys(PROPS).join()).split(','), rows = +(q.get('rows') || 1), gap = +(q.get('gap') || 2.6), turn = +(q.get('turn') || 0), strip = new Strip(streetInk(U), 60000, [60000, 20000, 60000]);
+  const cols = Math.ceil(names.length / rows), list = []; names.forEach((n, i) => { const [a, v] = n.split(':'), r = Math.floor(i / cols), c = i % cols; list.push({ a, v: +(v || 0), s: r * gap * 1.4, x: (c - (cols - 1) / 2) * gap }); });
+  strip.begin(0); const tri = {}; for (const p of list) { const m = stampOf(p.a, p.v); tri[p.a + p.v] = (m.lists[0].length + m.lists[1].length) / 3; strip.stamp(m, { s: p.s, x: p.x, ry: turn, seed: (p.x * .37 + p.s * .11 + 9.3) % 1, osc: Math.abs(Math.round(p.x)) % 48 }); } strip.finish(); console.log(JSON.stringify(tri), 'verts', strip.nv);
+  st.scene.add(strip.group); const D = +(q.get('d') || cols * gap * .75 + 2), Y = +(q.get('y') || 1.7); st.look([0, Y, D], [0, +(q.get('ty') || 1.0), -(rows - 1) * gap * .7], +(q.get('fov') || 40));
+  let t = 0; st.onStep(dt => { t += dt; for (let i = 0; i < 48; i++) U.uOsc.value[i] = t * 1.9; st.U.uWind.value = Math.sin(t * .5) * .5; strip.draw(0, -20, 200, 200); });
+}, { hour: 'dawn' });
+</script>

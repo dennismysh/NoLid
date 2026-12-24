@@ -1,0 +1,100 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>sky</title>
+<style>html,body{margin:0;height:100%;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from '../vendor/three.min.js';
+import { Engine } from '../js/gfx/engine.js';
+import { ink, U, FLAG } from '../js/gfx/material.js';
+import { Kit, SLOT } from '../js/gfx/kit.js';
+import { Pool, solo } from '../js/gfx/pool.js';
+import { setHour } from '../js/gfx/palette.js';
+import { Sky } from '../js/world/sky.js';
+import { Weather } from '../js/world/weather.js';
+import { Rng } from '../js/core/rng.js';
+const q = new URLSearchParams(location.search);
+try {
+const e = window.e = new Engine(document.getElementById('c'), { quality: +(q.get('q') || 2), preserve: true });
+const S = e.scene;
+const R = new Rng(7);
+// road
+const road = ink({ name: 'road', flags: FLAG.WET, surface: `
+  float x = vWorld.x, z = vLocal.y; float ax = abs(x); vec3 asphalt = vec3(.60,.56,.68);
+  s.col = asphalt * (1. + (vnoise(vec2(x*1.3, z*.35)) - .5) * .10); s.id = 1.;
+  float lane = abs(ax - .85); float dash = step(fract(z / 4.), .45); float lod = 1. - smoothstep(60., 120., dist);
+  if (lane < .055 && dash > .5) { s.col = vec3(1.,.95,.84); s.id = 9.; }
+  if (abs(ax - 2.78) < .05) { s.col = vec3(1.,.95,.84); s.id = 12.; }
+  float zz = mod(z, 64.); if (zz < 3.2 && zz > .4 && ax < 2.6) { float st = step(fract(x / .78 + .25), .55); if (st > .5) { s.col = vec3(1.,.96,.88); s.id = 20. + floor(x/.78+.25); } }
+  if (ax > 3.) { s.col = vec3(.93,.84,.80); s.flags = 64.; vec2 t = vec2(x, z) / 1.16; s.id = 40. + mod(floor(t.x) + 3.*floor(t.y), 5.) * step(dist, 26.); s.col *= 1. + (h12(floor(t)) - .5) * .06; }
+`, local: `p.y = position.y;` });
+const g = new THREE.PlaneGeometry(14, 260, 14, 130); g.translate(0, 120, 0);
+const n = g.attributes.position.count; g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1).map((v, i) => i % 4 == 3 ? 0 : 1), 4)); g.setAttribute('aDat', new THREE.BufferAttribute(new Uint8Array(n * 4).fill(1), 4));
+const rm = new THREE.Mesh(g, road); rm.rotation.x = -Math.PI / 2; rm.frustumCulled = false; S.add(rm);
+// buildings
+const facade = ink({ name: 'facade', surface: `
+  float seed = vInst.x, W = vInst.z, H = vInst.w; vec2 fp; float side = step(.5, abs(vNrm.x)); // street face or gable
+  fp = side > .5 ? vec2(vWorld.z * 1. , vWorld.y) : vec2(vWorld.x, vWorld.y);
+  vec3 wall = swatch(9., seed * 5.7), trim = swatch(10., seed * 3.3); s.col = wall; 
+  float fh = 3.1 + floor(fract(seed*37.) * 3.) * .25, bw = 1.5 + fract(seed * 19.) * .9; float gy = 3.6;
+  float y = vLocal.y * H; float u = (side > .5 ? vLocal.z * W : vLocal.x * 9.);
+  float px = fwidth(u) ; float lod = 1. - smoothstep(.10, .22, max(px, fwidth(y)));
+  s.id = 60. + floor(seed * 97.);
+  if (vNrm.y > .5) { s.col = wall * .8; }
+  else if (y > gy) {
+    float fy = (y - gy) / fh, row = floor(fy), vy = fract(fy) * fh; float cx = u / bw, col = floor(cx), vx = (fract(cx) - .5) * bw;
+    float ww = bw * .30, top = fh - .55, bot = .75; float arch = step(.6, fract(seed * 71.)) ; float dy = top - vy;
+    float inside = step(abs(vx), ww) * step(bot, vy) * step(vy, top - arch * (ww - sqrt(max(ww*ww - vx*vx, 0.))) );
+    float frame = step(abs(vx), ww + .13) * step(bot - .16, vy) * step(vy, top + .16);
+    float r = h12(vec2(col, row) + seed * 91.); 
+    if (row < floor((H - gy) / fh) - .0) {
+    if (frame > .5) { s.col = mix(wall, trim, .9 * max(lod, .4)); s.id += 3. * step(.5, lod); }
+    if (inside > .5) {
+      vec3 glass = mix(uSkyMid, uSkyTop, .55) * .72 + .08; float cur = step(r, .35) * step(vy, bot + (top - bot) * (.35 + r)); 
+      s.col = mix(glass, trim * .92, cur * .0); float lit = step(h12(vec2(col * 3.1, row * 7.7) + seed * 13.), .12 + .5 * uNight);
+      s.col = mix(s.col, uLamp * (.85 + .3 * r), lit * smoothstep(.12, .6, uNight)); s.emis = lit * smoothstep(.12, .6, uNight);
+      s.id += (7. + mod(col * 5. + row * 11., 23.)) * step(.35, lod); s.shade = .25 * step(top - .28, vy);
+      if (abs(vx) < .035 || abs(vy - (bot + top) * .5) < .035) { s.col = trim; s.id += 31. * step(.5, lod); s.emis = 0.; }
+      if (r < .4 && vy < bot + (top - bot) * .5 && lit < .5) { s.col = mix(s.col, swatch(8., r * 9.), .55); }
+    } }
+    float band = step(fh - .16, fract(fy) * fh); if (band > .5 && fract(seed * 53.) > .45) { s.col = trim * .97; s.id += 2. * step(.4, lod); }
+  } else {
+    // shop front
+    float cx = u / 3.0, col = floor(cx), vx = (fract(cx) - .5) * 3.0; vec3 shop = swatch(11., h11(col + seed * 17.));
+    s.col = shop; s.id += 40.; 
+    if (abs(vx) < 1.2 && y > .55 && y < 2.55) { s.col = mix(uLamp * 1.02, vec3(1.,.9,.7), .3) * .96; s.emis = .9; s.id += 9. + mod(col, 7.); if (abs(abs(vx) - .4) < .03) { s.id += 5.; s.col = shop * .8; s.emis = 0.; } }
+    if (y > 2.8 && y < 3.35) { s.col = trim; s.id += 20.; }
+  }
+  if (y > H - .5) { s.col = trim; s.id += 2.; }
+` });
+const bk = new Kit(); bk.box([1, 1, 1], { at: [0, .5, 0] }); const bp = new Pool(bk.build(), { max: 90, material: facade });
+const ck = new Kit(); ck.paint('#fff', { slot: SLOT.TRIM }).box([1, 1, 1], { at: [0, .5, 0] }); const cp = new Pool(ck.build(), { max: 200 }); S.add(cp.group);
+for (const sd of [-1, 1]) for (let s = -6; s < 230;) { if (((s % 64) + 64) % 64 < 11) { s += 11 - ((s % 64) + 64) % 64; } const w = R.range(6.5, 11), h = R.range(9, 24) + (R.chance(.18) ? 18 : 0); const room = 64 - (((s % 64) + 64) % 64); const ww = Math.min(w, room); if (ww > 3) { const sd0 = R.next(); bp.add({ s: s + ww / 2, x: sd * (6.5 + 4.5), sx: 9, sy: h, sz: ww, seed: sd0, a: ww, b: h }); cp.add({ s: s + ww / 2, x: sd * (6.5 + 4.35), y: h - .1, sx: 9.3, sy: .55, sz: ww + .3, seed: sd0 }); if (R.chance(.6)) cp.add({ s: s + ww / 2, x: sd * (6.5 + 4.42), y: 3.45, sx: 9.3, sy: .25, sz: ww, seed: sd0 }); } s += Math.max(ww, 2); }
+S.add(bp.group);
+// awnings, lamps, trees, cars
+const aw = new Kit(); for (let i = 0; i < 6; i++) aw.paint(i % 2 ? '#fff' : '#fff6e4', { slot: i % 2 ? SLOT.AWNING : 0 }).box([1.2, .05, .4], { at: [0, 0, (i - 2.5) * .4], rot: [0, 0, -.45], one: true }); 
+const ap = new Pool(aw.build(), { max: 60, shadow: false }); S.add(ap.group);
+const lk = new Kit(); lk.paint('#3d4a5c').cyl(.09, .06, 4.2, { at: [0, 2.1, 0], seg: 8 }).cyl(.16, .12, .5, { at: [0, .25, 0], seg: 8 }).tube([[0, 4.1, 0], [-.3, 4.5, 0], [-.9, 4.55, 0]], .04); lk.paint('#ffe2a0', { emis: 1 }).ball([.24, .2, .24], { at: [-1, 4.42, 0], seg: 10 }); lk.paint('#3d4a5c').cyl(.3, .08, .16, { at: [-1, 4.6, 0], seg: 10 });
+const lp = new Pool(lk.build(), { max: 40, shadow: true }); S.add(lp.group);
+const tk = new Kit(); tk.paint('#7a5a52').cyl(.13, .09, 1.9, { at: [0, .95, 0], seg: 7 }); tk.paint('#fff', { slot: SLOT.LEAF, fade: [.8, 1.05] }).ball([.95, 1.0, .95], { at: [0, 2.7, 0], seg: 12, one: true }).ball([.6, .6, .6], { at: [.5, 2.2, .3], seg: 10 }).ball([.62, .55, .62], { at: [-.45, 3.2, -.1], seg: 10 });
+const tp = new Pool(tk.build(), { max: 40, shadow: true }); S.add(tp.group);
+const car = new Kit(); car.paint('#fff', { slot: SLOT.CAR }).rbox([1.7, .62, 3.9], .16, { at: [0, .62, 0], seg: 2 }).rbox([1.45, .6, 2.1], .2, { at: [0, 1.15, .1] }); car.paint('#5d6f94').box([1.2, .36, .04], { at: [0, 1.2, 1.13], one: true }).box([1.48, .34, 1.5], { at: [0, 1.2, .1], one: true }); car.paint('#2b2740').mirror(() => { car.cyl(.34, .34, .22, { at: [.74, .34, 1.2], rot: [0, 0, Math.PI / 2], seg: 14 }).cyl(.34, .34, .22, { at: [.74, .34, -1.2], rot: [0, 0, Math.PI / 2], seg: 14 }); }); car.paint('#ff7a66', { emis: 1 }).mirror(() => car.box([.3, .14, .05], { at: [.58, .72, 1.95] })); car.paint('#fff6e4').box([.5, .16, .04], { at: [0, .55, 1.96] });
+const cpool = new Pool(car.build(), { max: 20, shadow: true, material: ink({ name: 'car', flags: FLAG.BOLD }) }); S.add(cpool.group);
+for (let i = 0; i < 16; i++) { for (const sd of [-1, 1]) { lp.add({ s: 6 + i * 13, x: sd * 3.4, y: .14, ry: sd > 0 ? 0 : Math.PI, seed: R.next() }); tp.add({ s: 12 + i * 13, x: sd * 3.9, y: .14, ry: R.range(0, 6), scale: R.range(.85, 1.2), seed: R.next() }); for (const d of [0, 4.2]) ap.add({ s: 3 + i * 13 + d, x: sd * 6.0, y: 3.05, rz: 0, ry: sd > 0 ? Math.PI : 0, seed: R.next() }); } }
+cpool.add({ s: 24, x: -1.7, seed: .77 }); cpool.add({ s: 46, x: 1.7, seed: .11 }); cpool.add({ s: 80, x: 0, seed: .41 });
+// runner stand-in
+const b = new Kit(); b.paint('#2f4a63').pill([.17, .15], .62, { at: [.13, .45, 0] }).pill([.17, .15], .62, { at: [-.13, .42, .18], rot: [.5, 0, 0] }); b.paint('#fff4dc').pill([.27, .24], .42, { at: [0, 1.12, 0] }); b.paint('#d9543f').box([.5, .62, .03], { at: [0, .98, .27], one: true }); b.paint('#f2b48a').ball(.23, { at: [0, 1.62, 0] }); b.paint('#f2c14e').ball([.26, .24, .26], { at: [0, 1.7, 0], cut: .55 }); b.paint('#fff4dc').pill(.07, .4, { at: [.38, 1.28, 0], rot: [0, 0, 1.9] }); b.paint('#f2b48a').pill(.055, .3, { at: [.56, 1.42, 0], rot: [0, 0, .2] }); b.paint('#fff').cyl(.15, .17, .3, { at: [.58, 1.75, 0], seg: 16 }); b.paint('#5a2d1a').cyl(.14, .15, .02, { at: [.58, 1.9, 0], seg: 16 });
+const hero = solo(b.build(), { shadow: true, flags: FLAG.BOLD }); S.add(hero);
+// A run that only knows how far it is. ?s=650&seed=5 sets both; ?hour=mint pins one hour; __at(s) jumps, __step(seconds) lets time pass, __gust(dir) blows.
+const run = window.run = { seed: +(q.get('seed') || 5), s: +(q.get('s') || 0), t: 0, v: 11, x: 0, y: 0, beat: 0, started: true, over: false, chaos: { heat: 0, wind: +(q.get('wind') || 0), order: 1 }, director: { block: n => ({ n, scene: q.get('scene') || 'quiet', heat: 0 }), pathAt: () => ({ lane: 0, act: 'run' }) } };
+const sky = window.sky = new Sky(e), weather = window.weather = new Weather(e); S.add(sky.group, weather.group); sky.reset(run); weather.reset(run);
+if (q.get('hour')) { const pin = q.get('hour'), H = (await import('../js/gfx/palette.js')).HOURS[pin], rain = +(q.get('rain') || 0), fixed = { a: pin, b: pin, t: 0, name: pin, sunAz: H.sun[0], sunEl: H.sun[1], moonAz: H.moon[0], moonEl: H.moon[1], side: H.sun[0] > 180 ? -1 : 1, day: 0, rain, wet: +(q.get('wet') || 0) }; sky.hour = weather.hour = () => fixed; }
+// the game's own chase camera
+const cam = e.camera, view = () => { const a = cam.aspect, need = 2 * Math.atan(Math.tan(20.5 * Math.PI / 180) / a) * 180 / Math.PI; cam.fov = a >= 1.15 ? 50 : Math.min(82, Math.max(50, need)); cam.position.set(0, 2.95, 5.5); cam.lookAt(0, 1.75, -8); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
+const heat = s => 1 - Math.pow(1 + s / 900, -1.1);
+const tick = dt => { run.t += dt; U.uTime.value += dt; run.chaos.heat = heat(run.s); U.uWind.value = run.chaos.wind; U.uBend.value.set(+(q.get('curl') || 0), .0007); view(); sky.update(run, dt); weather.update(run, dt); };
+window.__at = (s, secs = 1) => { run.s = s; const n = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < n; i++) tick(1 / 30); e.render(); return { s, hour: sky.now.name }; };
+window.__step = (secs, go = 0) => { const n = Math.max(1, Math.round(secs * 60)); for (let i = 0; i < n; i++) { run.s += run.v * go / 60; tick(1 / 60); } e.render(); return run.s; };
+window.__gust = (dir = 1, power = 1) => { weather.event({ type: 'gust', dir, power }, run); return 1; };
+window.__count = () => { const info = e.renderer.info; info.autoReset = false; const t = o => { info.reset(); const v = S.children.map(c => c.visible); S.children.forEach(c => c.visible = c === o); e.render(); const r = [info.render.calls, info.render.triangles]; S.children.forEach((c, i) => c.visible = v[i]); return r; }; const none = t(null), a = t(sky.group), b = t(weather.group); info.autoReset = true; e.render(); return { sky: [a[0] - none[0], a[1] - none[1]], weather: [b[0] - none[0], b[1] - none[1]] }; };
+U.uTime.value = 1.23; window.__at(run.s, +(q.get('secs') || 1));
+window.__ready = true;
+} catch (err) { window.__failed = err.stack || String(err); console.error(err); }
+</script>

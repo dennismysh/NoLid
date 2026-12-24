@@ -1,0 +1,18 @@
+<!DOCTYPE html><meta charset="utf-8"><title>coffee</title><style>html,body{margin:0;height:100%}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// The mug alone. ?view=levels | waves | lid | donut | steam   &from=chase (seen as in the game) or front   &cols=4
+import * as THREE from '../vendor/three.min.js'; import { Stage } from './stage.js'; import { Mug } from '../js/hero/mug.js'; import { Coffee } from '../js/sim/coffee.js'; import { Rng } from '../js/core/rng.js';
+await Stage(async st => {
+  const q = st.params, view = q.get('view') || 'levels', chase = q.get('from') !== 'front', cols = +(q.get('cols') || 4), mugs = [];
+  const add = (col, row, set) => { const run = { t: 0, x: 0, v: 0, lid: 0, donut: 0, started: true, over: false, sliding: false, rattle: 0, beat: 0, cadence: 0, chaos: { wind: 0 } }, c = run.coffee = new Coffee(new Rng(3)), a = new THREE.Object3D(); a.position.set((col - (cols - 1) / 2) * .62, 1 - row * .60, 0); a.rotation.y = chase ? Math.PI : 0; st.scene.add(a); const m = new Mug(st.engine); a.add(m.group); set?.(c, run, m); c.shown = c.ml; mugs.push({ m, run, a }); return { m, run, c }; };
+  const pose = (c, o) => { c.ml = 350 * (o.level ?? 1); c._tune(); c.tiltX = (o.x || 0) * c.limit; c.tiltZ = (o.z || 0) * c.limit; c.ring = (o.ring || 0) * c.limit; c.lobeC = (o.c || 0) * c.limit; c.lobeS = (o.s || 0) * c.limit; c.crest = Math.hypot(c.tiltX, c.tiltZ) + c.ring; c.amp = o.amp ? o.amp * c.limit : Math.hypot(c.tiltX, c.tiltZ); };
+  if (view === 'levels') [1, .8, .6, .45, .3, .18, .07, 0].forEach((l, i) => add(i % cols, i / cols | 0, c => pose(c, { level: l, x: .08 })));
+  if (view === 'waves') [{ level: 1, x: .55 }, { level: 1, x: -.98, amp: 1 }, { level: 1, z: .8, x: .2 }, { level: 1, ring: -.7 }, { level: .55, x: .7 }, { level: .55, x: -.95, z: -.3 }, { level: .3, x: .8 }, { level: .15, x: -.7 }].forEach((o, i) => add(i % cols, i / cols | 0, c => pose(c, o)));
+  if (view === 'lid') [.02, .10, .16, .5].forEach((t, i) => { const g = add(i, 0, (c, run) => { pose(c, { level: .8, x: .4 }); run.lid = 9; }); g.m.event({ type: 'lid', on: true }, g.run); for (let k = 0; k < t * 60; k++) g.m.update(g.run, 1 / 60); }), [1.2, .4, .1].forEach((l, i) => { const g = add(i, 1, (c, run) => { pose(c, { level: .8, x: -.4 }); run.lid = l; run.t = .2 + i * .037; }); g.m.event({ type: 'lid', on: true }, g.run); for (let k = 0; k < 20; k++) g.m.update(g.run, 1 / 60); }), (() => { const g = add(3, 1, (c, run) => pose(c, { level: .8, x: -.4 })); g.m.event({ type: 'lid', on: true }, g.run); for (let k = 0; k < 20; k++) g.m.update(g.run, 1 / 60); g.m.event({ type: 'lid', on: false, knocked: true }, g.run); for (let k = 0; k < 7; k++) g.m.update(g.run, 1 / 60); })();
+  if (view === 'donut') for (let i = 0; i < 10; i++) { const g = add(i % cols, i / cols | 0, (c, run) => pose(c, { level: .8, x: .2 })); g.m.update(g.run, 1 / 60); g.m.morph = g.m.morphTo = Math.max(1e-4, i / 9); }
+  if (view === 'steam') { const g = add(0, 0, c => pose(c, { level: .9 })); g.live = true; }
+  if (view === 'drips') [2, 5, 9, 16].forEach((ml, i) => { const g = add(i, 0, c => pose(c, { level: .8, x: .5 })); g.m.update(g.run, 1 / 60); st.engine.render(); g.m.event({ type: 'spill', ml, ang: [Math.PI, 0, 1.2, 2][i], power: 1 }, g.run); for (let k = 0; k < 14 + i * 5; k++) g.m.update(g.run, 1 / 60); });
+  st.mugs = mugs; st.onStep(dt => { for (const g of mugs) { g.run.t += dt; g.m.update(g.run, dt); } });
+  const rows = Math.ceil(mugs.length / cols) || 1, D = +(q.get('d') || (rows > 1 ? 2.9 : 2.2)), y = 1.12 - (rows - 1) * .30; st.look([0, y + D * .27, D], [0, y, 0], +(q.get('fov') || 38));
+}, { hour: 'dawn' });
+</script>

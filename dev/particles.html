@@ -1,0 +1,22 @@
+<!DOCTYPE html><meta charset="utf-8"><title>particles</title><style>html,body{margin:0;height:100%}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// The runner, the mug and the particles from the game's own cameras, on an empty street, with a real simulation.
+// ?hour= &wet= &shot=chase|title|over &s=100. From the screenshot tool: __go(seconds), __do('right'), __hit('sawhorse'), __ev({type:'near',…}).
+import * as THREE from '../vendor/three.min.js'; import { Stage } from './stage.js'; import { Run, encounter } from '../js/sim/run.js'; import { speedAt } from '../js/sim/pace.js'; import { Camera } from '../js/camera.js';
+import { Mug } from '../js/hero/mug.js'; import { Particles } from '../js/gfx/particles.js'; import { StandIn } from '../js/actors/stand-in.js'; import { ink, FLAG, U } from '../js/gfx/material.js'; import { Kit } from '../js/gfx/kit.js'; import { solo } from '../js/gfx/pool.js'; import { person, walkInk } from '../js/gfx/people.js';
+class Plain {      // the first stand-in barista, in case the real one is being worked on
+  constructor() { const k = new Kit(); person(k, { top: '#fff4dc', bottom: '#2f4a63', hat: 'beanie', hatColor: '#f2b33d', skin: '#efc3a2', hair: '#3d2a2a', shoe: '#e8604c' }); this.group = solo(k.build(), { material: walkInk({ flags: FLAG.BOLD }), shadow: true }); this.group.rotation.order = 'YXZ'; this.mugAnchor = new THREE.Object3D(); this.mugAnchor.position.set(-.48, 1.42, .1); this.group.add(this.mugAnchor); }
+  update(run, dt, mode) { const g = this.group; g.position.set(run.x, run.y, 0); g.rotation.set(run.sliding ? .9 : 0, mode === 'chase' ? Math.PI : 0, -run.lean * .3); g.mesh.material.uniforms.uDat.value.set(.5, run.beat % 1, run.started && !run.over && !run.airborne ? 1 : .0, 0); } event() {}
+}
+await Stage(async st => {
+  const q = st.params, shot = q.get('shot') || 'chase', run = new Run({ seed: 5 }); run.director = { step() {}, onHit() {}, block() { return {}; } }; run.chaos = { heat: +(q.get('heat') || 0), order: 1, wind: 0, step() {} };
+  let B = Plain; if (!q.has('plain')) try { B = (await import('../js/hero/barista.js')).Barista; } catch (e) { console.log('stand-in barista: ' + e.message); }
+  const barista = new B(st.engine), mug = new Mug(st.engine), parts = new Particles(st.engine), cam = new Camera(st.engine), boxes = new StandIn(st.engine); cam.cut(shot); barista.mugAnchor.add(mug.group); st.scene.add(barista.group, parts.group, boxes.group); parts.reset(run);
+  // lane marks, so that things on the road can be judged
+  const g = new THREE.PlaneGeometry(6, 200, 1, 100); g.rotateX(-Math.PI / 2); g.translate(0, .002, -90); const n = g.attributes.position.count; g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1).map((v, i) => i % 4 === 3 ? 0 : 1), 4)); g.setAttribute('aDat', new THREE.BufferAttribute(new Uint8Array(n * 4), 4)); const uS = { value: 0 };
+  const road = new THREE.Mesh(g, ink({ name: 'marks', flags: FLAG.WET, uniforms: { uS }, fdecl: 'uniform float uS;', surface: `float z = uS - vWorld.z; s.col = vec3(.60,.56,.68); s.id = 1.; if (abs(abs(vWorld.x) - .85) < .055 && fract(z / 4.) < .45) { s.col = vec3(1.,.95,.84); s.id = 9.; }` })); road.frustumCulled = false; st.scene.add(road);
+  run.start(); run.s = +(q.get('s') || 100); run.v = run.vBase = speedAt(run.s); const ev = e => { barista.event(e, run); mug.event(e, run); parts.event(e, run, barista, mug); if (e.type === 'hit') cam.hit(.5); }; run.drain(); if (shot !== 'chase') { run.started = shot !== 'title'; }
+  let acc = 0; st.onStep(dt => { acc += dt; while (acc >= 1 / 120 - 1e-9) { run.step(1 / 120); acc -= 1 / 120; } for (const e of run.drain()) ev(e); U.uBeat.value = run.beat; U.uWind.value = run.chaos.wind; uS.value = run.s % 4096; parts.update(run, dt); boxes.sync(run, dt, run.encounters); barista.update(run, dt, shot === 'chase' ? 'chase' : shot); mug.update(run, dt); cam.update(run, dt); });
+  Object.assign(window, { run, mug, parts, barista, cam, __go: s => __step(s), __do: a => run.press(a), __ev: e => ev({ t: run.t, ...e }), __hit: (kind, ahead = 1.2) => { run.encounters.push(encounter({ kind, at: run.s + ahead, lane: run.lane })); }, __info: () => ({ ml: +run.coffee.ml.toFixed(1), v: +run.v.toFixed(1), amp: +(run.coffee.amp / run.coffee.limit).toFixed(2), calls: st.engine.renderer.info.render.calls, live: parts.count?.() }) });
+}, { hour: 'dawn', ground: true });
+</script>

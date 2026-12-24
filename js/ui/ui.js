@@ -1,6 +1,80 @@
+// The interface: real HTML over the canvas. This file wires the screens to the game's states; each part lives beside it.
+// #ui lets every touch through to the canvas; only buttons, the pause sign and the receipt take pointer events.
+import { Wordmark } from './wordmark.js';
+import { Print } from './print.js';
+import { Hud } from './hud.js';
+import { Teach } from './teach.js';
+import { Receipt } from './receipt.js';
+import { Lab } from './lab.js';
+import { drawBox } from './pen.js';
+import { count } from './words.js';
+
+const SOUND = `<svg viewBox="0 0 44 44" aria-hidden="true"><g class="i-ink"><path d="M10 18.5L16 18.2L23.5 12L23 32L16 26L10.3 26Z"/><path class="i-on" d="M28 17.5C30.6 20 30.6 24 28 26.6M32 13.8C36.6 18.4 36.6 25.6 32 30.2"/><path class="i-off" d="M28.5 18L36 26M36 18L28.5 26"/></g><g class="i-paint"><path class="solid" d="M10 18.5L16 18.2L23.5 12L23 32L16 26L10.3 26Z"/><path class="i-on" d="M28 17.5C30.6 20 30.6 24 28 26.6M32 13.8C36.6 18.4 36.6 25.6 32 30.2"/><path class="i-off" d="M28.5 18L36 26M36 18L28.5 26"/></g></svg>`;
+
 export class UI {
-  constructor(root, on) { this.root = root; this.on = on; root.innerHTML = '<div id="hud" style="position:absolute;left:16px;top:12px;font:700 28px/1 system-ui;color:#fff;text-shadow:0 1px 3px #0008"></div><div id="mid" style="position:absolute;inset:auto 0 12% 0;text-align:center;font:700 24px system-ui;color:#fff;text-shadow:0 1px 4px #000a"></div>'; this.hud = root.querySelector('#hud'); this.mid = root.querySelector('#mid'); }
-  show(state, data) { this.mid.textContent = state === 'title' ? 'No Lid. Tap to run' : state === 'over' ? `${Math.floor(data.s)} m. Tap to pour another` : state === 'paused' ? 'Paused' : ''; }
-  update(run, dt, state) { this.hud.textContent = `${Math.floor(run.s)} m  ${Math.ceil(run.coffee.ml)} ml`; }
-  event(e, run) {} toggleLab() {}
+  constructor(root, on) {
+    this.root = root; this.on = on; this.state = ''; this.t0 = 0; this.t1 = 0;
+    this.title = root.querySelector('.title');
+    this.title.insertAdjacentHTML('beforeend', `
+      <button type="button" class="icon sound" aria-pressed="true" aria-label="Sound">${SOUND}</button>
+      <p class="best on-scene" hidden></p>
+      <div class="go"><button type="button" class="main run">Run</button><button type="button" class="quiet on-scene route"><span>Today’s route</span><small>The same city for everyone today</small></button></div>`);
+    this.hud = new Hud(root, on); this.teach = new Teach(root);
+    root.insertAdjacentHTML('beforeend', `<section class="pause" role="dialog" aria-modal="true" aria-labelledby="pause-h" hidden><div class="sign">
+        <svg class="cord" viewBox="0 0 240 90" aria-hidden="true"><path d="M20 90L119 14L222 90"/><circle cx="119.5" cy="12" r="5"/></svg>
+        <h2 id="pause-h">Back in a minute</h2>
+        <button type="button" class="main resume">Keep running</button>
+        <button type="button" class="item restart">Start over</button>
+        <button type="button" class="item" role="switch" data-set="muted" aria-checked="true"><span>Sound</span><em></em></button>
+        <button type="button" class="item" role="switch" data-set="calm" aria-checked="false"><span>Calmer motion</span><em></em></button>
+        <button type="button" class="item" role="switch" data-set="lab" aria-checked="false"><span>Show the workings</span><em>off</em></button>
+        <button type="button" class="item home">Home</button>
+      </div></section>`);
+    const q = s => root.querySelector(s); this.pause = q('.pause'); this.sign = q('.sign');
+    root.insertAdjacentHTML('beforeend', '<p class="sr" role="status" aria-live="polite"></p><div class="lab"></div>'); this.live = q('.sr'); this.lab = new Lab(q('.lab'));
+    this.receipt = new Receipt(root, on, text => this.say(text)); this.print = new Print(root); this.mark = new Wordmark(q('.mark'));
+
+    drawBox(q('.run'), { seed: 3 }); drawBox(q('.resume'), { seed: 8, slack: 1.4 }); drawBox(this.sign, { seed: 21, slack: 3, bow: 2.2 });
+    const click = (s, f) => q(s).addEventListener('click', f);
+    click('.run', () => on.start({ daily: false })); click('.route', () => on.start({ daily: true })); click('.sound', () => on.mute());
+    click('.resume', () => on.resume()); click('.home', () => on.home()); click('.restart', () => { const daily = this.run?.daily; on.home(); on.start({ daily }); });
+    click('[data-set=muted]', () => on.mute()); click('[data-set=calm]', () => on.calm()); click('[data-set=lab]', () => this.toggleLab());
+    this.keys = false; addEventListener('keydown', () => { this.keys = true; }, true); addEventListener('pointerdown', () => { this.keys = false; }, true);
+    addEventListener('keydown', e => { if (e.key === 'Tab' && this.state === 'paused') this.trap(e); });
+  }
+
+  /** The game has changed state: 'title' | 'play' | 'paused' | 'over'. */
+  show(state, data) {
+    const was = this.state; this.state = state; this.run = data.run; this.root.dataset.state = state;
+    if (state !== 'over') this.receipt.close();
+    this.title.inert = state !== 'title'; this.mark.on = state === 'title'; this.pause.hidden = state !== 'paused';
+    this.hud.el.hidden = state === 'title' || state === 'over'; this.hud.el.inert = state !== 'play';
+    if (state === 'title') { const b = this.title.querySelector('.best'); b.hidden = !(data.best > 0); b.textContent = `Your best is ${count(Math.floor(data.best))} m`; this.teach.hide(); }
+    if (state === 'play' && was !== 'paused') { this.hud.reset({ best: data.best }); document.activeElement?.blur?.(); }
+    if (state === 'paused' && this.keys) this.pause.querySelector('.resume').focus({ preventScroll: true });
+    if (state === 'over') { this.teach.hide(); this.receipt.open(data, { secs: this.t1 - this.t0, still: this.still, keys: this.keys }); }
+  }
+  /** Called every frame while the clock runs (not while paused). */
+  update(run, dt, state) {
+    this.print.update(dt, run.chaos.heat);
+    if (state === 'title') this.mark.update(dt); else if (state === 'play') { this.hud.update(run, dt); this.teach.update(run); }
+    this.lab.update(run, dt);
+  }
+  event(e, run) {
+    if (e.type === 'start') this.t0 = e.t; else if (e.type === 'empty') this.t1 = e.t;
+    this.hud.event(e, run); this.teach.event(e, run);
+  }
+  settings(s) {
+    this.still = s.calm || matchMedia('(prefers-reduced-motion: reduce)').matches; this.root.classList.toggle('still', this.still);
+    const b = this.title.querySelector('.sound'); b.setAttribute('aria-pressed', String(!s.muted)); b.classList.toggle('off', s.muted);
+    this.flip('muted', !s.muted); this.flip('calm', s.calm);
+  }
+  flip(key, on) { const i = this.root.querySelector(`[data-set=${key}]`); i.setAttribute('aria-checked', String(!!on)); i.querySelector('em').textContent = on ? 'on' : 'off'; }
+  /** Key L, or the switch on the pause sign. The panel itself is js/ui/lab.js; it lives in <div class="lab">. */
+  toggleLab() { const on = this.lab.toggle(); this.root.classList.toggle('lab-open', on); this.flip('lab', on); if (on && this.state === 'paused') this.lab.update(this.run, 1); }
+
+  /** Tell a screen reader, politely. */
+  say(text) { this.live.textContent = ''; setTimeout(() => { this.live.textContent = text; }, 60); }
+  /** Keep Tab inside the pause sign while it hangs there. */
+  trap(e) { const all = [...this.pause.querySelectorAll('button')], a = document.activeElement, first = all[0], last = all[all.length - 1]; if (!this.pause.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); } }
 }

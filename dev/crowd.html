@@ -1,0 +1,21 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>crowd</title><style>html,body{margin:0;height:100%;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// ?view=cast   every look in a row, front and back        ?view=street  the real chase camera and a real Run
+import { Stage } from './stage.js';
+const q = new URLSearchParams(location.search), view = q.get('view') || 'street';
+await Stage(async st => {
+  if (view === 'cast') {
+    const { Company, paintOf, wearOf } = await import('../js/world/cast.js'), { LOOKS, OUTFITS, POSE } = await import('../js/world/roles.js'), { Rng } = await import('../js/core/rng.js');
+    const co = new Company(80), R = new Rng(+(q.get('seed') || 3)), list = [], names = (q.get('who') || Object.keys(LOOKS).join()).split(','), cols = +(q.get('cols') || 8), pick = v => Array.isArray(v) ? R.pick(v) : v ?? 0;
+    names.forEach((name, i) => { const L = LOOKS[name], o = R.pick(L.outfits || OUTFITS), held = pick(L.held), size = R.range(...L.size), pose = POSE[q.get('pose') || (held === 1 ? 'cup' : held === 2 ? 'call' : held === 3 ? 'bags' : held === 4 ? 'read' : held === 5 ? 'carry' : L.behind ? 'behind' : 'hang')];
+      const t = i / names.length, hats = pick(L.hat);
+      list.push({ x: (i % cols - (Math.min(cols, names.length) - 1) / 2) * 1.05, z: -Math.floor(i / cols) * 2.1, y: 0, ry: +(q.get('ry') || .35), size, wide: 1, seed: R.next(), phase: +(q.get('phase') ?? t), stride: +(q.get('stride') ?? pick(L.gait)), gasp: +(q.get('gasp') || 0), paint: paintOf({ skin: R.int(8), hair: L.grey ? 7 + R.int(2) : R.int(6), top: L.white ? 11 : o[0], bottom: o[1], shoe: o[2], accent: L.white ? 11 : o[3] }), wear: wearOf({ hair: pick(L.hair), hat: hats, bag: pick(L.bag), held: +(q.get('held') ?? held), cuff: pick(L.cuff), sleeve: pick(L.sleeve), cloth: pick(L.cloth), print: pick(L.print), scarf: R.next() < (L.scarf || 0) }), girth: R.range(...L.girth), hem: L.hem ? R.range(...L.hem) : 0, L: pose.L, R: pose.R, turn: 0, nod: 0, twist: 0, head: L.head || 1, lean: +(q.get('lean') || .03), sit: +(q.get('sit') || 0), open: +(q.get('open') ?? 1), tilt: +(q.get('tilt') || 0) }); });
+    st.scene.add(co.group); const draw = () => { co.begin(); list.forEach(p => co.put(p, p.z)); if (q.get('far')) { co.nNear = 0; } else co.closeUp(); co.inSun(); co.show(); }; draw(); st.onStep(draw);
+    const tris = m => m.geometry.index.count / 3; window.info = { near: tris(co.near), far: tris(co.far), shade: tris(co.shade), dome: tris(co.domes), flag: tris(co.flags), balloon: tris(co.balloons) }; console.log(JSON.stringify(window.info));
+    const rows = Math.ceil(names.length / cols); st.look([0, +(q.get('cy') || 1.9), +(q.get('cz') || 6.8)], [0, .95, -(rows - 1) * .9], +(q.get('fov') || 38));
+    return;
+  }
+  const { Set_ } = await import('./crowd-set.js'), { Crowd } = await import('../js/world/crowd.js'), { Pickups } = await import('../js/actors/pickups.js'), { Run } = await import('../js/sim/run.js'), { Camera } = await import('../js/camera.js'), { Barista } = await import('../js/hero/barista.js');
+  await (await import('./crowd-play.js')).play(st, q, { Set_, Crowd, Pickups, Run, Camera, Barista });
+}, { hour: 'dawn', ground: view === 'cast' });
+</script>

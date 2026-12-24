@@ -1,0 +1,16 @@
+<!DOCTYPE html><meta charset="utf-8"><title>buildings</title><style>html,body{margin:0;height:100%}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// Workbench for js/world/buildings. ?type=loft shows one model from close by; without it, the whole street.
+import { Stage } from './stage.js';
+import { Stock } from '../js/world/buildings/mason.js';
+import { model, house, TYPES, INK } from '../js/world/buildings/houses.js';
+import { Rng } from '../js/core/rng.js';
+import { masonryInk, modernInk, showInk } from '../js/world/buildings/facade.js';
+await Stage(async st => {
+  const q = st.params, type = q.get('type') || 'brownstone', mat = { modern: modernInk, show: showInk }[INK[type]]?.() || masonryInk();
+  const stock = new Stock(model(type), mat, 8); st.scene.add(stock.mesh); window.stock = stock;
+  const R = new Rng(+(q.get('seed') || 3)), T = TYPES[type]; let s = 0; const side = q.get('side') === 'l' ? -1 : 1; stock.begin(0);
+  for (let i = 0; i < 3; i++) { const w = R.range(...T.w), n = T.n[0] + R.int(T.n[1] - T.n[0] + 1); stock.put(house(R, { type, w, n, side, s: s + w / 2, seed: R.next(), phase: R.next(), corner: i === 0 })); s += w; } stock.end();
+  const cam = (q.get('cam') || '-5,3,6,7,7,-6,50').split(',').map(Number); st.look([side * cam[0], cam[1], cam[2]], [side * cam[3], cam[4], cam[5]], cam[6]); console.log('model triangles', stock.mesh.geometry.index.count / 3);
+}, { hour: 'dawn' });
+</script>

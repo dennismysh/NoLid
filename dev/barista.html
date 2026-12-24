@@ -1,0 +1,46 @@
+<!DOCTYPE html><meta charset="utf-8"><title>barista</title>
+<style>html,body{margin:0;height:100%;background:#fff}#gl{width:390px;height:780px;display:block}#sheet{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#fff;display:none}</style>
+<canvas id="gl"></canvas><canvas id="sheet"></canvas>
+<script type="module">
+// The barista alone, driven by the real Run (with an empty street), seen through the real camera or a turntable.
+//   __sheet('name')  draws a contact sheet over the page. Names are at the bottom of this file.
+import { Stage } from './stage.js';
+import { Barista } from '../js/hero/barista.js'; import { Mug } from '../js/hero/mug.js'; import { Camera } from '../js/camera.js'; import { Run } from '../js/sim/run.js'; import { U } from '../js/gfx/material.js';
+await Stage(async st => {
+  const e = st.engine, paper = document.getElementById('sheet'), ctx = paper.getContext('2d');
+  const hero = new Barista(e), mug = new Mug(e), cam = new Camera(e); e.scene.add(hero.group); hero.mugAnchor.add(mug.group);
+  const W = { hero, mug, cam, run: null };
+  /** A new run with nothing in the way. */
+  W.fresh = (o = {}) => { const r = W.run = new Run({ seed: o.seed || 5 }); r.director.step = () => {}; r.director.next = 1e9; if (o.s) { r.s = o.s; r.vBase = 99; } W.cam = new Camera(e); W.cam.cut(o.shot || 'title'); W.mode = null; return r; };
+  W.start = () => { W.run.start(); W.cam.to('chase', 1.7); };
+  /** One frame: the simulation at 120 Hz, then the barista, the mug and the camera, as main.js does it. */
+  W.tick = (dt = 1 / 60) => {
+    const r = W.run; for (let t = 0; t < dt - 1e-6; t += 1 / 120) r.step(1 / 120);
+    for (const ev of r.drain()) { hero.event(ev, r); mug.event(ev, r); if (ev.type === 'empty') W.cam.to('over', 2.1); W.log?.push(ev.type); }
+    const mode = r.started && !(r.over && r.overT > .25) ? 'chase' : r.over ? 'over' : 'title'; U.uTime.value += dt; U.uBeat.value = r.beat;
+    hero.update(r, dt, mode); mug.update(r, dt); W.cam.update(r, dt);
+  };
+  W.go = (secs, each) => { const n = Math.round(secs * 60); for (let i = 0; i < n; i++) { W.tick(); each?.(i / 60); } };
+  /** Look from a side: 'back' 'front' 'left' 'right' 'quarter' 'frontq' or 'game' for the real camera. Then crop [cx, cy, w, h] in metres around the runner. */
+  const VIEWS = { back: [0, 1.25, 6], front: [0, 1.25, -6], left: [-6, 1.1, 0], right: [6, 1.1, 0], quarter: [3.6, 2.2, 4.8], quarterL: [-3.6, 2.2, 4.8], frontq: [2.6, 1.7, -5.4], frontqL: [-2.6, 1.7, -5.4], face: [0, 1.6, -4], faceq: [1.6, 1.7, -3.7], headback: [0, 2.2, 4], hand: [2.5, 1.7, -3], top: [0, 7, .01] };
+  const size = (w, h) => { if (e.w !== w || e.h !== h) { e.canvas.style.width = w + 'px'; e.canvas.style.height = h + 'px'; e.resize(w, h); } };
+  W.look = (view, o = {}) => { size(...(view === 'game' ? W.phone || [390, 780] : [780, 780])); const c = e.camera, x = W.run ? W.run.x : 0; if (view === 'game') { W.cam.update(W.run, 1e-6); return; } const p = VIEWS[view], ty = o.y ?? .95; c.position.set(p[0] + x, p[1], p[2]); c.fov = o.fov || 22; c.up.set(0, 1, 0); c.updateProjectionMatrix(); c.lookAt(x, ty, 0); c.updateMatrixWorld(); };
+  let cells = []; W.begin = () => cells = [];
+  /** Draw now and keep the part of the picture around the runner. h: metres of height to keep; ratio: width / height. */
+  W.keep = (view, o = {}) => {
+    W.look(view, o); e.render(); const c = e.canvas, v = new st.THREE.Vector3(W.run ? W.run.x + (o.dx || 0) : 0, (o.cy ?? .95) + (o.follow ? W.run.y : 0), 0), up = v.clone(); up.y += 1; v.project(e.camera); up.project(e.camera);
+    let s; if (o.whole) s = { x: 0, y: 0, w: c.width, h: c.height }; else { const ppm = (up.y - v.y) / 2 * c.height, h = (o.h || 2.3) * ppm, w = h * (o.ratio || .8); s = { x: (v.x + 1) / 2 * c.width - w / 2, y: (1 - v.y) / 2 * c.height - h / 2, w, h }; }
+    const pic = document.createElement('canvas'), H = o.px || Math.min(520, Math.round(s.h)); pic.height = H; pic.width = Math.round(H * s.w / s.h); const g = pic.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, pic.width, pic.height); g.imageSmoothingQuality = 'high'; g.drawImage(c, s.x, s.y, s.w, s.h, 0, 0, pic.width, pic.height);
+    if (o.ink) { const d = g.getImageData(0, 0, pic.width, pic.height); g.putImageData(d, 0, 0); }
+    if (o.label != null) { g.font = '600 17px sans-serif'; g.fillStyle = '#fff'; g.strokeStyle = '#322'; g.lineWidth = 4; g.strokeText(o.label, 7, 21); g.fillText(o.label, 7, 21); } cells.push(pic);
+  };
+  /** Silhouette: the last kept picture's twin, black on white (uses the line data of the bold things). */
+  W.end = (cols = 4) => { const w = Math.max(...cells.map(c => c.width)), h = Math.max(...cells.map(c => c.height)), rows = Math.ceil(cells.length / cols), gap = 5; paper.width = cols * (w + gap) + gap; paper.height = rows * (h + gap) + gap; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, paper.width, paper.height); cells.forEach((c, i) => ctx.drawImage(c, gap + (i % cols) * (w + gap), gap + Math.floor(i / cols) * (h + gap))); paper.style.display = 'block'; return [paper.width, paper.height, cells.length]; };
+  Object.assign(window, { W }); W.fresh(); W.tick(); W.look('back');
+  const SHEETS = window.SHEETS = {
+    turn() { W.fresh(); hero.rest?.(); for (const v of ['back', 'quarter', 'right', 'frontq', 'front', 'quarterL', 'left', 'frontqL']) W.keep(v, { label: v }); return 4; },
+    close() { W.fresh(); W.keep('face', { fov: 9, y: 1.55, cy: 1.55, h: .62, ratio: 1.1, px: 520 }); W.keep('faceq', { fov: 9, y: 1.55, cy: 1.55, h: .62, ratio: 1.1, px: 520 }); W.keep('headback', { fov: 14, y: 1.35, cy: 1.35, h: 1, ratio: 1.1, px: 520 }); W.keep('back', { fov: 10, y: .95, cy: .95, h: .8, ratio: 1.1, px: 520 }); W.keep('quarter', { fov: 9, y: .12, cy: .15, h: .6, ratio: 1.1, px: 520 }); W.keep('frontq', { fov: 9, y: .7, cy: .75, h: .6, ratio: 1.1, px: 520 }); return 3; },
+  };
+  window.__sheet = (name, ...a) => { W.begin(); return W.end(SHEETS[name](...a) || 4); };
+});
+</script>

@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset="utf-8"><title>atlas</title><style>body{margin:0;background:#9a90ab}canvas{width:1024px;height:1024px;display:block}</style>
+<script type="module">
+import { drawAtlas } from '../js/actors/hw-atlas.js';
+try { const t0 = performance.now(), a = drawAtlas(); document.body.append(a.canvas); console.log('used', a.used.toFixed(2), 'ms', (performance.now() - t0).toFixed(1)); window.__ready = true; } catch (e) { window.__failed = e.stack; }
+</script>

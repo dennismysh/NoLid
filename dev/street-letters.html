@@ -1,0 +1,5 @@
+<!DOCTYPE html><meta charset="utf-8"><title>letters</title><style>html,body{margin:0;background:#4b4660}canvas{display:block;margin:10px;outline:1px solid #888}</style>
+<script type="module">
+import { chalkPage, Names } from '../js/world/lettering.js';
+document.body.append(chalkPage().image); const n = new Names(); ['√2nd Street', 'π Avenue', 'ℵ₀ Boulevard', '−1st St', 'Infinite Regress Parade'].forEach((t, i) => n.put(i, t)); document.body.append(n.texture.image); window.__ready = true;
+</script>

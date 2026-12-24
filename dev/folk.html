@@ -1,0 +1,72 @@
+<!DOCTYPE html><meta charset="utf-8"><title>folk</title>
+<style>html,body{margin:0;height:100%;background:#fff;overflow:hidden}#gl{position:fixed;left:0;top:0;visibility:hidden}#sheet{position:fixed;left:0;top:0}</style>
+<canvas id="gl" style="width:300px;height:260px"></canvas><canvas id="sheet"></canvas>
+<script type="module">
+// A contact sheet of folk, each tile a real Run with one encounter in it, seen by the game's own camera.
+//   dev/folk.html                      all kinds, close up         ?boxes=1 overlays the hit boxes   ?hour=dawn|day|gold|dusk|night
+//   dev/folk.html?u=30                 from the runner's eye, 30 m before the meeting (?u=10,30,60 for several)
+//   dev/folk.html?kinds=sofa&t=.05,.2  what it does that long after you ran into it (&do=slide: after you got past)
+// From the screenshot tool: return F.sheet([{ kind, view, u, t, do, seed, lane, m, hour, boxes }, …], { cols, w, h })
+import * as THREE from '../vendor/three.min.js';
+import { Engine } from '../js/gfx/engine.js';
+import { ink, U, FLAG } from '../js/gfx/material.js';
+import { setHour } from '../js/gfx/palette.js';
+import { skyMesh } from '../js/gfx/sky.js';
+import { Kit } from '../js/gfx/kit.js';
+import { Pool, solo } from '../js/gfx/pool.js';
+import { person, walkInk } from '../js/gfx/people.js';
+import { Camera } from '../js/camera.js';
+import { Run, encounter } from '../js/sim/run.js';
+import { KINDS } from '../js/sim/kinds.js';
+import { LANE } from '../js/config.js';
+import { Folk } from '../js/actors/folk.js';
+const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) ? q.get(k).split(',').map(Number) : d;
+try {
+  const t0 = performance.now(), gl = document.getElementById('gl'), sheet = document.getElementById('sheet'), g2 = sheet.getContext('2d');
+  const e = new Engine(gl, { quality: 1, preserve: true }), folk = new Folk(e), built = performance.now() - t0, S = e.scene; S.add(skyMesh()); S.add(folk.group);
+  const g = new THREE.PlaneGeometry(40, 240, 8, 80); g.rotateX(-Math.PI / 2); g.translate(0, 0, -90); const n = g.attributes.position.count; g.setAttribute('aCol', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1).map((v, i) => i % 4 === 3 ? 0 : 1), 4)); g.setAttribute('aDat', new THREE.BufferAttribute(new Uint8Array(n * 4), 4));
+  const uS = { value: 0 }, road = new THREE.Mesh(g, ink({ name: 'devroad', flags: FLAG.WET, uniforms: { uS }, fdecl: 'uniform float uS;', surface: `float z = uS - vWorld.z, ax = abs(vWorld.x); s.col = vec3(.60,.56,.68); s.id = 1.; if (abs(ax - .85) < .055 && fract(z / 4.) < .45) { s.col = vec3(1.,.95,.84); s.id = 9.; } if (ax > 3.) { s.col = vec3(.93,.84,.80); s.id = 30.; if (dist < 26.) s.id += mod(floor(vWorld.x / 1.1) + 3. * floor(z / 1.1), 5.); }` })); road.frustumCulled = false; S.add(road);
+  const bk = new Kit(); bk.paint('#ff3355').box([1, 1, 1], { at: [0, .5, 0], one: true }); const boxes = new Pool(bk.build(), { max: 4, material: ink({ name: 'hitbox', blended: true, side: THREE.DoubleSide, surface: 's.alpha = .28; s.emis = 2.;' }) }); S.add(boxes.group);
+  const hk = new Kit(); person(hk, { top: '#fff4dc', bottom: '#2f4a63', hat: 'beanie', hatColor: '#f2b33d', skin: '#efc3a2', hair: '#3d2a2a', shoe: '#e8604c' }); const hero = solo(hk.build(), { material: walkInk({ flags: FLAG.BOLD }), shadow: true }); hero.rotation.order = 'YXZ'; S.add(hero);
+  const cam = new Camera(e), W = { oncoming: { k: .45 }, away: { k: .25 }, cross: { k: .16, dir: 1 }, drift: { lock: 9, pace: 6, legs: [[9, 1], [24, -1]] } };
+
+  function tile(o, w, h) {
+    const k = KINDS[o.kind], v = o.v || 11, u = o.u ?? 8, m = o.m || k.move[0], lane = o.lane ?? (k.span === 2 ? .5 : 0);
+    setHour(o.hour || q.get('hour') || 'dawn'); U.uWet.value = o.wet ?? +(q.get('wet') || 0); folk.clear();
+    const run = new Run({ seed: 3 }); run.director.step = () => {}; run.start(); run.s = 1000; run.v = run.vBase = v; run.lane = o.myLane ?? Math.round(lane); run.x = run.lane * LANE; run.beat = 100 + (o.beat || 0);
+    const lead = Math.max(u + v * 1.2, 16), enc = encounter({ kind: o.kind, at: run.s + lead, lane, m, w: { ...W[m], ...(o.dir ? { dir: o.dir } : {}), ...(o.w || {}) }, seed: o.seed ?? .37 }); run.encounters = [enc];
+    const H = 1 / 60, act = o.do, met = () => o.t == null ? enc.u <= u : (enc.hit && run.t - enc.hit >= o.t) || (enc.done && run.t - (enc.doneT ??= run.t) >= o.t);
+    let acted = false; cam.cut('chase'); e.camera.clearViewOffset(); e.camera.aspect = o.wide ? 16 / 9 : .5;
+    for (let i = 0; i < 1200 && !met(); i++) {
+      if (act && !acted && enc.s - run.s < (act === 'jump' ? v * .30 : act === 'slide' ? v * .22 + k.depth / 2 : v * .7)) { acted = true; run.press(act === 'dodge' ? (run.lane > 0 ? 'left' : 'right') : act); }
+      run.step(H / 2); run.step(H / 2); for (const ev of run.drain()) folk.event(ev, run); U.uTime.value += H; U.uBeat.value = run.beat; folk.sync(run, H, run.encounters); cam.update(run, H);
+    }
+    folk.sync(run, H, run.encounters); uS.value = run.s % 4096;
+    const see = o.hero ?? (o.view ? 0 : 1); hero.visible = !!see; hero.position.set(run.x, run.y, 0); hero.rotation.set(run.sliding ? .9 : 0, Math.PI, 0); hero.mesh.material.uniforms.uDat.value.set(.5, run.beat % 1, run.airborne ? 0 : 1, 0);
+    boxes.clear(); if (o.boxes ?? q.get('boxes')) boxes.add({ s: enc.s, x: enc.x, y: k.h[0], sx: k.span * LANE - .3, sy: k.h[1] - k.h[0], sz: k.depth }); boxes.scroll(run.s);
+    const c = e.camera, z = run.s - enc.s; e.look.line = o.wide ? 1.4 : 1.25;
+    if (!o.view) {                                    // the real thing, cropped round the encounter
+      const P = o.wide ? [1600, 900] : [780, 1560], zoom = o.zoom || 1; c.aspect = P[0] / P[1]; c.updateProjectionMatrix(); const p = new THREE.Vector3(o.t == null ? enc.x : run.x, k.h[1] * .5 + (o.up || 0), o.t == null ? z : 0).project(c), cx = (p.x * .5 + .5) * P[0], cy = (.5 - p.y * .5) * P[1], cw = w / zoom, ch = h / zoom;
+      c.setViewOffset(P[0], P[1], Math.round(cx - cw / 2), Math.round(cy - ch / 2), cw, ch); folk.sync(run, 0, run.encounters);
+    } else {                                          // a portrait of it
+      const ht = Math.max(k.h[1], 1.6), wd = Math.max(k.span * LANE + (o.view === 'side' ? 0 : 1.4), 2.4), D = (o.d || 1) * Math.max(ht / .62, wd / .62 / (w / h)) + k.depth / 2, a = o.view === 'side' ? 1.25 : o.view === 'back' ? Math.PI - .35 : o.az ?? .22, yy = o.view === 'top' ? D * .8 : 1.3 + ht * .22;
+      c.clearViewOffset(); c.fov = 34; c.aspect = w / h; c.position.set(enc.x + Math.sin(a) * D, yy, z + Math.cos(a) * D); c.lookAt(enc.x, (o.ty ?? k.h[1] * .46), z); c.updateProjectionMatrix(); c.updateMatrixWorld(); folk.sync(run, 0, run.encounters);
+    }
+    e.render(); return { calls: e.renderer.info.render.calls, tris: folk.triangles?.() };
+  }
+  const F = window.F = {
+    folk, e, KINDS,
+    sheet(tiles, o = {}) {
+      const w = o.w || 300, h = o.h || 260, cols = o.cols || Math.max(1, Math.floor(innerWidth / (w + 4))), rows = Math.ceil(tiles.length / cols); gl.style.width = w + 'px'; gl.style.height = h + 'px'; e.quality = 1; e.resize(w, h);
+      sheet.width = cols * (w + 4); sheet.height = rows * (h + 4); g2.fillStyle = '#fff'; g2.fillRect(0, 0, sheet.width, sheet.height); const out = [];
+      tiles.forEach((t, i) => { const r = tile({ ...o.all, ...t }, w, h), x = (i % cols) * (w + 4), y = Math.floor(i / cols) * (h + 4); g2.drawImage(gl, x, y, w, h); const s = t.label ?? [t.kind, t.view, t.u != null && t.u + ' m', t.t != null && `${t.do || 'hit'} +${t.t}s`, t.hour].filter(Boolean).join(' '); g2.font = '600 13px system-ui'; g2.lineWidth = 3; g2.strokeStyle = '#fffc'; g2.strokeText(s, x + 7, y + 16); g2.fillStyle = '#322'; g2.fillText(s, x + 7, y + 16); out.push(r); });
+      return { size: [sheet.width, sheet.height] };
+    },
+  };
+  const kinds = q.get('kinds')?.split(',') || Object.keys(KINDS).filter(k => folk.handles(k)), ts = num('t'), us = num('u');
+  const tiles = kinds.flatMap(kind => ts ? ts.map(t => ({ kind, t, do: q.get('do') || undefined, view: q.get('view') || undefined })) : us ? us.map(u => ({ kind, u, view: q.get('view') || undefined })) : [{ kind, view: q.get('view') || 'close' }]);
+  if (q.get('auto') !== '0') F.sheet(tiles, { cols: ts || us ? (ts || us).length * Math.max(1, Math.floor(innerWidth / 304 / (ts || us).length)) : undefined });
+  console.log('built in', built | 0, 'ms');
+  window.__ready = true;
+} catch (err) { window.__failed = err.stack || String(err); console.error(err); }
+</script>

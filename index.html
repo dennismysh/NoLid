@@ -1,5 +1,74 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>No Lid</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<style>html,body{margin:0;height:100%;background:#f4a8b7;overflow:hidden;overscroll-behavior:none}#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}#ui{position:fixed;inset:0;pointer-events:none}</style>
-</head><body><canvas id="view"></canvas><div id="ui"></div><script type="module" src="js/main.js"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>No Lid</title>
+<meta name="claude:search" content="No Lid is a 3D endless runner drawn like a moving ink-line comic. The café has run out of lids, a customer has left without their coffee, and you are the barista running after them through the city with a full, open mug. Swipe or use the arrow keys to change lane, jump and slide; every bump and every jerky move spills some, and when the mug is empty the run is over. Also known as the coffee runner game, the barista game, or the spill the coffee game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#a992c8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100'%3E%3Cpath d='M30-13C56-24 60 16 32 14' fill='none' stroke='%233a2148' stroke-width='17' stroke-linecap='round'/%3E%3Cpath d='M30-13C56-24 60 16 32 14' fill='none' stroke='%23fff4d8' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='-6' r='38' fill='%23fff4d8' stroke='%233a2148' stroke-width='5'/%3E%3Ccircle cx='-6' r='27' fill='%235b2c1c' stroke='%23b06a35' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/ui-londrina.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/ui.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<!-- Blank paper: covers the canvas until the first frame is drawn, so the wordmark waits as line art and then gets its colour. -->
+<div id="cover"></div>
+
+<div id="ui">
+  <section class="title" aria-label="Start">
+    <h1 class="mark" aria-label="No Lid">
+      <!-- Hand-drawn letters, baseline at y = 0. The o is the mug from above; the dot of the i is the first drop to get away.
+           Plates, bottom to top: ink (silhouette), shade (the sides), paper (the faces), line. -->
+      <svg viewBox="-16 -230 716 262" aria-hidden="true" focusable="false">
+        <defs>
+          <g id="nl-letters">
+            <path d="M-3-189C10-197 25-202 39-205C59-160 80-121 104-85C98-128 97-166 100-201C115-208 130-212 146-212C137-142 136-72 143-7C128 0 114 4 99 4C81-38 62-77 40-115C43-74 43-38 41-3C27 2 14 5-1 5C5-60 5-124-3-189Z" transform="rotate(-3)"/>
+            <path d="M-3-199C11-206 26-211 42-213C35-154 35-97 39-43C64-43 88-49 113-61C119-42 117-23 108-5C72 5 36 7-1 5C6-63 6-131-3-199Z" transform="translate(378 0) rotate(2)"/>
+            <path d="M-3-131C11-138 25-143 41-145C36-96 36-50 40-4C27 2 13 5-1 5C4-41 4-86-3-131Z" transform="translate(491 0) rotate(-1)"/>
+            <path d="M83-205C97-213 111-218 127-220C119-148 119-76 126-6C113 0 100 4 86 4L84-15C73-1 58 6 41 5C13 3-2-22 0-62C3-109 20-138 50-141C64-142 76-139 86-131C88-157 87-181 83-205ZM86-85C79-97 71-103 61-102C48-100 42-86 43-65C43-46 48-35 59-34C70-34 79-42 87-57Z" transform="translate(545 0) rotate(2)"/>
+          </g>
+          <path id="nl-handle" d="M300-97C354-120 362-40 304-43"/>
+          <g id="nl-body"><use href="#nl-letters"/><circle cx="236" cy="-70" r="80"/></g>
+          <g id="nl-sweep"><use href="#nl-body" y="11"/><use href="#nl-body" y="8.8"/><use href="#nl-body" y="6.6"/><use href="#nl-body" y="4.4"/><use href="#nl-body" y="2.2"/><use href="#nl-body"/></g>
+          <g id="nl-hsweep"><use href="#nl-handle" y="11"/><use href="#nl-handle" y="5.5"/><use href="#nl-handle"/></g>
+          <clipPath id="nl-in"><circle r="64"/></clipPath>
+        </defs>
+        <use class="p-ink" href="#nl-sweep"/><use class="p-ink h" href="#nl-hsweep"/>
+        <use class="p-side" href="#nl-sweep"/><use class="p-side h" href="#nl-hsweep"/>
+        <use class="p-line h" href="#nl-handle"/>
+        <use class="p-face" href="#nl-body"/><use class="p-face h" href="#nl-handle"/>
+        <use class="p-line" href="#nl-letters"/>
+        <g class="cup" transform="translate(236 -70)">
+          <circle class="rim" r="80"/><circle class="wall" r="66"/>
+          <g clip-path="url(#nl-in)"><g class="cof">
+            <circle class="c-ink" r="61"/><circle class="c-crema" r="57.6"/>
+            <g class="deep"><circle class="c-coffee" r="51"/></g>
+            <g class="shine"><path d="M-35-19C-27-34-15-42 2-43C5-43 5-37 1-36C-12-34-22-28-28-15C-30-11-37-14-35-19Z"/><circle cx="-38" cy="-4" r="4"/></g>
+          </g></g>
+        </g>
+        <g class="dot" transform="translate(513 -178) rotate(12)"><path class="c-drop" d="M5-33C13-17 23-8 22 5C21 17 11 24 0 24C-12 24-22 16-22 4C-22-9-7-15 5-33Z"/><path class="c-glint" d="M-13 4C-13 13-8 17-3 17"/></g>
+        <g class="flecks"></g>
+      </svg>
+    </h1>
+    <p class="line">Someone left without their coffee.</p>
+    <p class="note" role="alert" hidden></p>
+  </section>
+</div>
+
+<noscript><p class="note">No Lid is a game written in JavaScript, and JavaScript is switched off here. Switch it on and reload.</p></noscript>
+
+<script>
+// If the street has not appeared by the time everything has loaded, say so in words.
+addEventListener('load', function () {
+  var root = document.documentElement; if (root.classList.contains('ready')) return;
+  var gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
+  var note = document.querySelector('.title .note'); root.classList.add('failed'); note.hidden = false;
+  note.textContent = gl ? 'The street did not load. Check the connection and reload the page.'
+    : 'No Lid draws its city with WebGL 2, and this browser does not offer it. An up-to-date Chrome, Edge, Firefox or Safari does. If yours is up to date, check that hardware acceleration is switched on.';
+});
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
