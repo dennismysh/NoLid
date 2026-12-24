@@ -23,6 +23,7 @@ export const PERSON = {                             // whose hands we have in mi
   slip: .012,                                       // and now and then a finger does something else entirely
   gap: .12,                                         // two presses cannot be closer together than this
   react: .28,                                       // from seeing to pressing
+  rest: .06,                                        // feet on the ground between two jumps
 };
 export const FLOOR = .17;                           // seconds: the tightest window the city may ever *force* on you
 
@@ -88,9 +89,9 @@ export function hop(p, a, q, b, who = PERSON) {
   if (need === JUMP) {
     const x = Math.sqrt(1 - q.high[b] / T.jumpH), up = (1 - x) / 2 * T.jumpT, down = (1 + x) / 2 * T.jumpT, l = D - q.pre[b] - up; let e = D + q.post[b] - down;
     if (p.need[a] === SLIDE) e = Math.max(e, p.post[a]);                                      // no jumping under a banner
-    if (p.land[a] > l) return 0;                                                              // still in the air from the last one
+    if (p.land[a] > l - who.rest) return 0;                                                        // still in the air from the last one, or as good as
     if (p.land[a] > e) e = Math.max(e, p.land[a] - T.buffer * .6);                            // a press just before landing counts
-    e = Math.max(e, from); A[n] = 'jump'; E[n] = e; L[n] = l; n++; H.land = Math.max((e + l) / 2, p.land[a]) + T.jumpT - D;
+    e = Math.max(e, from); A[n] = 'jump'; E[n] = e; L[n] = l; n++;
   }
   // --- down: a slide lasts .66 s, and pressed in the air it drops you first
   else if (need === SLIDE) {
@@ -106,6 +107,7 @@ export function hop(p, a, q, b, who = PERSON) {
   H.width = best; if (best <= 0) return 0;
   const o = H.order; let P = 1;
   for (let i = 0; i < n; i++) { let w = L[o[i]] - E[o[i]]; for (let j = 0; j < n; j++) if (j !== i) w = Math.min(w, j > i ? L[o[j]] - E[o[i]] - (j - i) * who.gap : L[o[i]] - E[o[j]] - (i - j) * who.gap); P *= inside(w, who.sigma) * (1 - who.slip); }
+  if (need === JUMP) { aims((act, t) => { if (act === 'jump') H.land = Math.max(t, p.land[a]) + T.jumpT - D; }, who.gap); }       // busy hands jump late, and land late
   return H.p = P;
 }
 
@@ -126,8 +128,8 @@ export function survey(p, rows, n, crowd, lane, who = PERSON) {
     const q = rows[i], F1 = [0, 0, 0], V1 = [0, 0, 0], from = [-1, -1, -1], safe = [false, false, false]; out.time += q.t; q.land[0] = q.land[1] = q.land[2] = -9;
     for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) {
       const w = hop(p, a, q, b, who); if (!w) continue;
-      F1[b] += F[a] * w; if (V[a] * w > V1[b]) { V1[b] = V[a] * w; from[b] = a; }
-      if (hopped.width >= FLOOR) { safe[a] = true; q.land[b] = Math.max(q.land[b], hopped.land); }
+      F1[b] += F[a] * w; if (hopped.width < FLOOR) continue;                                    // possible, but nobody may be made to do it
+      safe[a] = true; q.land[b] = Math.max(q.land[b], hopped.land); if (V[a] * w > V1[b]) { V1[b] = V[a] * w; from[b] = a; }
     }
     for (let a = 0; a < 3; a++) if (p.need[a] !== WALL && !safe[a]) out.open = false;         // somebody could be standing there with nowhere to go
     back.push(from); F = F1; V = V1; p = q;

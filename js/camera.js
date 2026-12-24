@@ -13,18 +13,20 @@ const SHOTS = {
   overTall: { p: [.30, 1.95, 3.25], t: [.05, .28, -1], h: 38, v: 40 },
 };
 export class Camera {
-  constructor(engine) { this.e = engine; this.shot = 'title'; this.k = 1; this.from = null; this.p = new THREE.Vector3(...SHOTS.title.p); this.t = new THREE.Vector3(...SHOTS.title.t); this.f = 0; this.x = 0; this.shake = 0; this.dip = 0; this.roll = 0; this.calm = false; this.T = 1.5; this._P = new THREE.Vector3(); this._T = new THREE.Vector3(); }
+  constructor(engine) { this.e = engine; this.shot = 'title'; this.k = 1; this.from = null; this.p = new THREE.Vector3(...SHOTS.title.p); this.t = new THREE.Vector3(...SHOTS.title.t); this.f = 0; this.x = 0; this.shake = 0; this.dip = 0; this.dipV = 0; this.low = 0; this.roll = 0; this.calm = false; this.T = 1.5; this._P = new THREE.Vector3(); this._T = new THREE.Vector3(); }
   cut(name) { this.shot = name; this.k = 1; this.from = null; }
   to(name, secs = 1.5) { this.from = { p: this.p.clone(), t: this.t.clone(), f: this.f }; this.shot = name; this.k = 0; this.T = secs; }
   hit(a) { this.shake = Math.min(1, this.shake + a); }
-  bob(a) { this.dip += a; }
+  bob(a) { this.dipV += a * 38; }                  // a push on a spring, never a jump
   field(s) { const a = this.e.camera.aspect; if (a >= 1.15) return s.v; const need = 2 * Math.atan(Math.tan(s.h / 2 * Math.PI / 180) / a) * 180 / Math.PI; return clamp(need, s.v, 82); }
   update(run, dt) {
     const S = this.shot === 'over' ? (this.e.portrait ? SHOTS.overTall : SHOTS.overWide) : SHOTS[this.shot], c = this.e.camera; this.k = Math.min(1, this.k + dt / this.T); const k = smooth(0, 1, this.k);
     const heat = run.chaos.heat, chase = this.shot === 'chase', calm = this.calm ? .25 : 1;
-    this.x = damp(this.x, chase ? run.x * .72 : run.x, 7, dt); this.dip = damp(this.dip, 0, 9, dt); this.shake = damp(this.shake, 0, 5, dt);
+    this.x = damp(this.x, chase ? run.x * .72 : run.x, 7, dt); this.low = damp(this.low, run.sliding ? 1 : 0, 11, dt);
+    for (let i = 0, h = Math.min(dt, .05) / 2; i < 2; i++) { this.dipV += (-196 * this.dip - 25 * this.dipV) * h; this.dip += this.dipV * h; }
+    this.shake = damp(this.shake, 0, 5, dt);
     const fast = chase ? smooth(9, 20, run.v) : 0, P = this._P.set(S.p[0], S.p[1], S.p[2]), T = this._T.set(S.t[0], S.t[1], S.t[2]); P.x += this.x; T.x += this.x * (chase ? .92 : 1);
-    if (chase) { P.y += run.y * .22 - (run.sliding ? .28 : 0) + this.dip; P.z -= fast * .5; T.y += run.y * .12 - (run.sliding ? .1 : 0); }
+    if (chase) { P.y += run.y * .22 - this.low * .28 + this.dip; P.z -= fast * .5; T.y += run.y * .12 - this.low * .1; }
     let F = this.field(S) + fast * 7;
     if (this.from && k < 1) { P.lerpVectors(this.from.p, P, k); T.lerpVectors(this.from.t, T, k); F = lerp(this.from.f, F, k); }
     this.p.copy(P); this.t.copy(T); this.f = F;

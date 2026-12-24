@@ -34,17 +34,17 @@ SKILLS.wander = { ...SKILLS.perfect, wander: true };
 const WORTH = { bean: .026, pot: 1.6, lid: .8, donut: 1 };             // in crashes
 
 export class Bot {
-  constructor(run, skill, seed = 1) { this.run = run; this.k = skill; this.rng = new Rng(seed * 7919 + 13); this.seen = new Map(); this.keys = []; this.busy = 0; this.away = 0; this.goal = null; this.lastKey = -9; this.who = { sigma: Math.max(.03, skill.sigma), slip: skill.slip, gap: skill.tap, react: .28 }; }
+  constructor(run, skill, seed = 1) { this.run = run; this.k = skill; this.rng = new Rng(seed * 7919 + 13); this.seen = new Map(); this.keys = []; this.busy = 0; this.away = 0; this.goal = null; this.lastKey = -9; this.who = { sigma: Math.max(.03, skill.sigma), slip: skill.slip, gap: skill.tap, react: .28, rest: 0 }; }
 
   step(dt) {
     const r = this.run, k = this.k, R = this.rng; if (!r.started || r.over) return;
     // presses that were prepared come out by themselves, a little off
-    while (this.keys.length && r.t >= this.keys[0].t) { const key = this.keys.shift(); let a = key.a; if (k.slip && R.chance(k.slip)) a = R.pick([null, 'left', 'right', 'jump', 'slide']); if (a) { r.press(a); this.lastKey = r.t; } }
+    while (this.keys.length && r.s >= this.keys[0].s) { const key = this.keys.shift(); let a = key.a; if (k.slip && R.chance(k.slip)) a = R.pick([null, 'left', 'right', 'jump', 'slide']); if (a) { r.press(a); this.lastKey = r.t; } this.acted = true; }
     if (this.away > 0) { this.away -= dt; return; } if (k.lapse && R.chance(k.lapse * dt)) { this.away = .25 + .35 * -Math.log(1 - R.next()); return; }
     const rows = this._rows(); let fresh = false;
     // take in the next row that is not understood yet
     const next = rows.find(q => !this.seen.has(q.s)); if (next && (next.s - r.s) / r.v < k.look) { this.busy += dt; if (this.busy >= k.think * (.7 + .3 * next.enc.length)) { this.busy = 0; this.seen.set(next.s, this._read(next)); fresh = true; } }
-    if (!this.goal || r.s > this.goal.s - .13 * r.v || (fresh && !this.keys.length) || Math.abs(r.v / this.pace - 1) > .04) this._plan(rows.filter(q => this.seen.has(q.s)));
+    if (!this.goal || r.s > this.goal.s || (!this.keys.length && r.s > this.goal.s - .13 * r.v) || (!this.acted && this.goal.s > r.s + .15 * r.v && (fresh || Math.abs(r.v / this.pace - 1) > .04))) this._plan(rows.filter(q => this.seen.has(q.s)));
   }
   /** Group what stands ahead into rows. */
   _rows() {
@@ -56,26 +56,28 @@ export class Bot {
   _read(q) { const R = this.rng; return { swap: this.k.misread && R.chance(this.k.misread) ? [R.int(3), R.pick([FREE, FREE, WALL, JUMP, SLIDE])] : null }; }
   /** What is beside me at this moment, and am I in the air? */
   _here() {
-    const r = this.run, v = Math.max(4, r.v), p = newRow(r.s, v, 0); p.first = .01; const a = r.lane + 1;
+    const r = this.run, v = Math.max(4, r.v), p = newRow(r.s, v, 0); p.first = .01; let a = r.lane + 1, more = 0; for (const q of r.queue) { if (q.action === 'left') a = Math.max(0, a - 1); else if (q.action === 'right') a = Math.min(2, a + 1); else if (q.action === 'jump') more = TUNE.jumpT; } this.at = a;
     for (const e of r.encounters) { if (e.k.surface || e.hit) continue; const u = e.at - r.s, c = e.m === 'oncoming' ? 1 + e.w.k : e.m === 'away' ? 1 - e.w.k : 1, d = (e.k.depth / 2 + TUNE.reach) / c; if (u < -d || u > Math.max(d, .13 * v + .01)) continue; p.enc.push(e); }
-    ask(p, null); for (let c = 0; c < 3; c++) if (p.need[c] !== FREE) { let post = 0; for (const e of p.enc) { const cl = e.m === 'oncoming' ? 1 + e.w.k : e.m === 'away' ? 1 - e.w.k : 1; post = Math.max(post, (e.at - r.s + (e.k.depth / 2 + TUNE.reach) / cl) / v); } p.post[c] = post; }
-    if (p.need[a] === WALL) p.need[a] = FREE; if (r.airborne) p.land[a] = (r.vy + Math.sqrt(r.vy * r.vy + 2 * r.g * r.y)) / r.g; return p;
+    ask(p, null); const one = newRow(r.s, v, 0), post = [0, 0, 0]; for (const e of p.enc) { one.enc = [e]; ask(one, null); for (let c = 0; c < 3; c++) if (one.need[c] !== FREE) post[c] = Math.max(post[c], (e.at - r.s) / v + one.post[c]); } p.post = post;
+    if (p.need[a] === WALL) p.need[a] = FREE; if (r.airborne) p.land[a] = (r.vy + Math.sqrt(r.vy * r.vy + 2 * r.g * r.y)) / r.g; if (more) p.land[a] = Math.max(0, p.land[a]) + more; return p;
   }
   _plan(rows) {
-    const r = this.run, k = this.k, R = this.rng, p0 = this._here(), v = Math.max(4, r.v), n = Math.min(rows.length, k.depth); this.keys.length = 0; this.pace = r.v; if (!n) { this.goal = null; return; }
-    let p = p0, s = r.s; const M = [], a0 = r.lane + 1;
+    const r = this.run, k = this.k, R = this.rng, p0 = this._here(), v = Math.max(4, r.v), n = Math.min(rows.length, k.depth), old = n && this.goal?.s === rows[0].s && !this.acted && Math.abs(r.v / this.pace - 1) < .04 ? this.keys : null;
+    this.keys = []; this.acted = false; if (!n) { this.goal = null; this.pace = r.v; return; }
+    let p = p0, s = r.s; const M = [], a0 = this.at;
     for (let i = 0; i < n; i++) { const q = rows[i]; q.t = (q.s - s) / v; q.v = v; ask(q, p); const m = this.seen.get(q.s).swap; if (m) q.need[m[0]] = m[1]; q.land = [-9, -9, -9]; M.push(this._matrix(p, q)); p = q; s = q.s; }
     // best sum of log-probabilities and small pleasures over the rows it can hold in mind
     let V = [-1e9, -1e9, -1e9]; V[a0] = 0; const back = [];
     for (let i = 0; i < n; i++) {
       const q = rows[i], s0 = i ? rows[i - 1].s : r.s, W = [-1e9, -1e9, -1e9], f = [-1, -1, -1], joy = this._joy(s0, q.s);
-      for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) { const w = M[i][a][b]; if (V[a] < -1e8) continue; const u = V[a] + (w > 1e-4 ? Math.log(w) : -4) - k.calm * Math.abs(a - b) + joy[0][a] + joy[1][b] + (k.wander ? (w > 0 ? R.range(0, .4) : -50) : 0); if (u > W[b]) { W[b] = u; f[b] = a; } }
+      for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) { const w = M[i][a][b]; if (V[a] < -1e8) continue; const u = V[a] + (w > 1e-4 ? Math.log(w) : k.sigma ? -4 : -1e3) - k.calm * Math.abs(a - b) + joy[0][a] + joy[1][b] + (k.wander ? (w > 0 ? R.range(0, .4) : -50) : 0); if (u > W[b]) { W[b] = u; f[b] = a; } }
       back.push(f); V = W;
     }
     let b = a0; for (let c = 0; c < 3; c++) if (V[c] > V[b] + 1e-9) b = c; for (let i = n - 1; i > 0; i--) b = back[i][b]; if (b < 0) b = a0;
-    const q = rows[0]; this.goal = q; if (!hop(p0, a0, q, b, this.who)) { if (q.need[b] === JUMP || q.need[b] === SLIDE) this.keys.push({ a: q.need[b] === JUMP ? 'jump' : 'slide', t: r.t + Math.max(.02, q.t - .3) }); for (let c = a0; c !== b; c += Math.sign(b - a0)) this.keys.push({ a: b > a0 ? 'right' : 'left', t: r.t + .03 + .12 * Math.abs(c - a0) }); this.keys.sort((x, y) => x.t - y.t); return; }
+    const q = rows[0]; this.goal = q; if (old?.length && b === this.to) { this.keys = old; return; } this.to = b; this.pace = r.v;        // same plan: do not put it off again
+    if (!hop(p0, a0, q, b, this.who)) { if (q.need[b] === JUMP || q.need[b] === SLIDE) this.keys.push({ a: q.need[b] === JUMP ? 'jump' : 'slide', s: r.s + v * Math.max(.02, q.t - .3) }); for (let c = a0; c !== b; c += Math.sign(b - a0)) this.keys.push({ a: b > a0 ? 'right' : 'left', s: r.s + v * (.03 + .12 * Math.abs(c - a0)) }); this.keys.sort((x, y) => x.s - y.s); return; }
     const hurry = clamp(1.2 - q.t, 0, 1), shift = b === a0 ? 0 : this._when(a0, b, q); let last = Math.max(r.t, this.lastKey + (k.tap || 0) * .8);
-    aims((a, t) => { let x = r.t + t + (a === 'left' || a === 'right' ? shift : 0) + (k.sigma ? k.sigma * R.gauss() + k.late * hurry : 0); x = Math.max(x, last); last = x + k.tap * .8; this.keys.push({ a, t: x }); }, k.tap);
+    aims((a, t) => { let x = r.t + t + (a === 'left' || a === 'right' ? shift : 0) + (k.sigma ? k.sigma * R.gauss() + k.late * hurry : 0); x = Math.max(x, last); last = x + k.tap * .8; this.keys.push({ a, s: r.s + (x - r.t) * v }); }, k.tap);
   }
   /** Move a lane change within its window: early enough for what lies in the new lane, late enough for what lies in the
    *  old one, and otherwise at the moment that leaves the smallest wave in the mug. Returns seconds. */
@@ -91,7 +93,7 @@ export class Bot {
     }
     return from + (best - from) * k.surf;
   }
-  _matrix(p, q) { const m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const w = hop(p, a, q, b, this.who); m[a][b] = this.k.wander && hopped.width < FLOOR * .9 ? 0 : w; if (w && (this.k.wander ? hopped.width >= FLOOR * .9 : true)) q.land[b] = Math.max(q.land[b], hopped.land); } return m; }
+  _matrix(p, q) { const m = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const w = hop(p, a, q, b, this.who); m[a][b] = this.k.wander && hopped.width < FLOOR * .8 ? 0 : w; if (w && (this.k.wander ? hopped.width >= FLOOR * .8 : true)) q.land[b] = Math.max(q.land[b], hopped.land); } return m; }
   /** What lies between two rows is collected in the first lane or in the second, half and half. */
   _joy(s0, s1) { const J = [[0, 0, 0], [0, 0, 0]]; if (!this.k.greed) return J; const mid = (s0 + s1) / 2, low = 1.6 - this.run.coffee.level; for (const p of this.run.pickups) if (!p.taken && p.s > s0 && p.s <= s1) J[p.s < mid ? 0 : 1][clamp(Math.round(p.lane) + 1, 0, 2)] += WORTH[p.kind] * this.k.greed * (p.kind === 'pot' ? low : 1); return J; }
 }

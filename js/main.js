@@ -38,7 +38,7 @@ class Game {
     this.listeners = [this.sky, this.weather, this.crowd, ...this.actors, this.pickups, this.barista, this.mug];
     this.camera = new Camera(e); this.audio = new GameAudio();
     this.settings = { muted: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get('settings', {}) };
-    this.best = store.get('best', 0); this.state = 'boot'; this.time = 1; this.acc = 0; this.slow = 0; this.ease = 0; this.bend = { x: 0, vx: 0 };
+    this.best = store.get('best', 0); this.state = 'boot'; this.time = 1; this.slow = 0; this.ease = 0; this.bend = { x: 0, y: .00055 };
     this.ui = new UI(document.getElementById('ui'), { start: d => this.start(d), pause: () => this.pause(), resume: () => this.resume(), home: () => this.title(), mute: () => this.set('muted', !this.settings.muted), calm: () => this.set('calm', !this.settings.calm), get: () => ({ ...this.settings, best: this.best }) });
     this.set('muted', this.settings.muted); this.set('calm', this.settings.calm);
     listen(this.canvas, (a, how) => this.input(a, how));
@@ -51,7 +51,7 @@ class Game {
   set(k, v) { this.settings[k] = v; store.set('settings', this.settings); if (k === 'muted') this.audio.setMuted(v); if (k === 'calm') { this.camera.calm = v; this.engine.look.wobble = v ? 0 : .35; } this.ui.settings?.(this.settings); }
   fresh(seed, daily) {
     this.run = new Run({ seed, daily }); this.run.best = this.best; const jump = +(Q.get('s') || 0); if (jump) { this.run.s = jump; this.run.vBase = speedAt(jump); this.run.director.jump?.(jump, this.run); }
-    for (const w of this.worlds) w.reset(this.run); for (const a of [...this.actors, this.standin, this.pickups]) a.clear(); this.acc = 0; this.slow = 0; this.time = 1;
+    for (const w of this.worlds) w.reset(this.run); for (const a of [...this.actors, this.standin, this.pickups]) a.clear(); this.slow = 0; this.time = 1;
   }
   seed() { return +(Q.get('seed') || 0) || (hash32(String(Math.random()) + Date.now()) % 90000 + 10000); }
   title() { this.fresh(this.seed(), false); this.go('title'); this.camera.cut('title'); }
@@ -76,7 +76,7 @@ class Game {
   tick(dt) {
     const r = this.run, H = 1 / 120; if (this.state === 'paused') return;
     this.slow = Math.max(0, this.slow - dt); this.ease = Math.max(0, this.ease - dt); this.time = damp(this.time, r.over ? .45 : this.slow > 0 ? .32 : 1, this.slow > 0 ? 26 : this.ease > 0 ? 2.6 : 7, dt); if (r.over && r.overT > 1.2) this.time = 1;
-    const sdt = dt * this.time; this.acc = Math.min(this.acc + sdt, .12); while (this.acc >= H) { r.step(H); this.acc -= H; }
+    const sdt = dt * this.time, n = Math.max(1, Math.ceil(sdt / H - .01)); if (sdt > 0) for (let i = 0; i < n; i++) r.step(sdt / n);   // whole frames, cut fine: no judder at 90 or 144 Hz
     for (const e of r.drain()) this.event(e);
     this.show(sdt, dt);
   }
@@ -90,8 +90,11 @@ class Game {
   /** Bring everything you see and hear in line with the simulation. */
   show(sdt, dt) {
     const r = this.run, h = r.chaos.heat, L = this.engine.look; U.uTime.value += sdt; U.uBeat.value = r.beat; U.uChaos.value = h; U.uWind.value = r.chaos.wind;
-    // the street starts dead straight; its curvature drifts, and the drift grows
-    const calm = this.settings.calm ? .3 : 1, want = (noise1(r.seed % 9973, r.s / 170) * 2 - 1) * .0016 * h * calm; this.bend.x = damp(this.bend.x, want, .8, sdt); U.uBend.value.set(this.bend.x, .00055 + .0005 * h * (noise1(r.seed % 7919, r.s / 230)) * calm); U.uTwist.value = (noise1(r.seed % 6151, r.s / 260) * 2 - 1) * .000022 * h * h * calm;
+    // The street starts dead straight and flat. Its curvature drifts, and the drift grows: a little like h, mostly like h³, so
+    // nobody sees it begin. Late on the far end wags, twists like a ribbon, and now and then curls up instead of down.
+    const calm = this.settings.calm ? .3 : 1, h3 = h * h * h, drift = (id, len) => noise1((r.seed + id * 977) % 9973, r.s / len) * 2 - 1;
+    this.bend.x = damp(this.bend.x, drift(1, 170) * (.0010 * h + .0052 * h3) * calm, .8, sdt); this.bend.y = damp(this.bend.y, .00055 + (drift(2, 230) - .15) * .0021 * h3 * calm, .8, sdt);
+    U.uBend.value.set(this.bend.x, this.bend.y); U.uTwist.value = drift(3, 260) * .000085 * h3 * calm;
     L.offset = .8 + h * h * 3.2 * calm; if (!this.settings.calm) L.wobble = .35 + h * h * 1.1; L.desat = damp(L.desat, r.over ? .35 : 0, 2, dt);
     for (const w of this.worlds) w.update(r, sdt);
     const lists = this.lists ||= [...this.actors, this.standin].map(() => []); for (const l of lists) l.length = 0;
@@ -109,10 +112,13 @@ class Game {
     A.before = ms; A.from = e.quality; e.quality = Math.max(.9, e.quality * .8); e.resize(); return true;
   }
   loop() {
-    let last = performance.now(), avg = 16.7, since = 0; const f = () => {
-      requestAnimationFrame(f); const now = performance.now(), raw = Math.max(0, now - last); last = now; const dt = Math.min(raw, 50) / 1000;   // own clock: some hosts call back without a time
+    // Clocks tremble: a browser may round time to a millisecond, or call a little late. Steady frames are smoothed towards
+    // their own average and the difference is paid back slowly, so the street rolls evenly; a real hitch passes straight through.
+    let last = performance.now(), avg = 16.7, since = 0, even = 1 / 60, owed = 0; const f = () => {
+      requestAnimationFrame(f); const now = performance.now(), raw = Math.max(0, now - last), s = Math.min(raw, 50) / 1000; last = now;   // own clock: some hosts call back without a time
+      let dt = s; if (Math.abs(s - even) < .005) { even += (s - even) * .08; owed += s - even; const back = clamp(owed * .1, -.0008, .0008); owed -= back; dt = even + back; } else { even = s; owed = 0; }
       if (this.state !== 'paused' || this.dirty) { this.tick(dt); this.draw(); }
-      if (raw < 1000) avg += (Math.min(raw, 120) - avg) * .04; since += dt; if (this.state === 'play' && !Q.has('q')) this.adapt(avg, since) && (since = 0);
+      if (raw < 1000) avg += (Math.min(raw, 120) - avg) * .04; since += s; if (this.state === 'play' && !Q.has('q')) this.adapt(avg, since) && (since = 0);
     }; requestAnimationFrame(f);
   }
 }
