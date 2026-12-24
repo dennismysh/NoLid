@@ -27,7 +27,7 @@ export const PERSON = {                             // whose hands we have in mi
   rest: .05,                                        // feet on the ground between two jumps …
   late: .06,                                        // … even if the first of them came this much too late
 };
-export const FLOOR = .17;                           // seconds: the tightest window the city may ever *force* on you
+export const FLOOR = .19;                           // seconds: the tightest window the city may ever *force* on you
 
 /** A row: `t` seconds after the one before it, met at speed `v`, with encounters `enc`. For each lane: what it
  *  asks of you, from how long before to how long after the row's own instant the lane is taken, how high you

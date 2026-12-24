@@ -245,7 +245,7 @@ export class Mug {
   _steamStep(run, dt) {
     const c = run.coffee, m = this.body.matrixWorld.elements, P = this.past, N = 48; if (!this.warm) { for (let i = 0; i < N; i++) { P[i * 3] = m[12]; P[i * 3 + 1] = m[13]; P[i * 3 + 2] = m[14]; } this.warm = true; }
     this.pastT += dt; while (this.pastT >= 1 / 60) { this.pastT -= 1 / 60; this.pastAt = (this.pastAt + 1) % N; const i = this.pastAt * 3; P[i] = m[12]; P[i + 1] = m[13]; P[i + 2] = m[14]; }
-    const back = clamp(run.v / 20) * .42; for (let j = 0; j < 8; j++) { const t = j / 7, i = ((this.pastAt - Math.round(t * 26) + N) % N) * 3; this.trail[j].set(clamp((P[i] - m[12]) * .85, -.5, .5), clamp((P[i + 1] - m[13]) * .5, -.16, .16), (P[i + 2] - m[14]) * .85 + back * t * t); }
+    const back = clamp(run.v / 24) * .42; for (let j = 0; j < 8; j++) { const t = j / 7, i = ((this.pastAt - Math.round(t * 26) + N) % N) * 3; this.trail[j].set(clamp((P[i] - m[12]) * .85, -.5, .5), clamp((P[i + 1] - m[13]) * .5, -.16, .16), (P[i + 2] - m[14]) * .85 + back * t * t); }
     const lidded = run.lid > 0 ? .45 : 1; this.puff.value = damp(this.puff.value, c.level > .02 ? (.55 + .45 * c.level) * lidded * (1 - this.morph) * (run.started ? 1 : .12) : 0      /* at rest it would drift across a face */, 4, dt); this.steam.visible = this.puff.value > .02;
   }
 }

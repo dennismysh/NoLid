@@ -53,7 +53,7 @@ export class Run {
   /** Take everything that happened since the last call. */
   drain() { const e = this.events; this.events = []; return e; }
 
-  start() { if (this.started) return; this.started = true; this.v = 3; this.setPose('run'); this.emit('start'); }
+  start() { if (this.started) return; this.started = true; this.v = 4.5; this.setPose('run'); this.emit('start'); }
   setPose(p) { if (this.pose !== p) { this.pose = p; this.poseT = 0; } }
   /** action: 'left' | 'right' | 'jump' | 'slide' */
   press(action) { if (!this.started || this.over) return; this.queue.push({ action, t: this.t }); if (this.queue.length > 3) this.queue.shift(); }
