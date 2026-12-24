@@ -10,6 +10,9 @@ export function listen(el, on) {
     const way = ax > ay ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'jump' : 'slide'), same = way === p.way && e.timeStamp - p.at < REST;
     p.x = e.clientX; p.y = e.clientY; p.at = e.timeStamp; p.way = way; if (!same) on(way, 'swipe');   // a long stroke is one swipe, not three; keep the finger down, turn or wait a moment, and swipe again
   }, { passive: true });
-  el.addEventListener('pointerup', e => { const p = down.get(e.pointerId); down.delete(e.pointerId); if (p && !p.way && e.timeStamp - p.t < 350) on('tap', 'tap'); }); el.addEventListener('pointercancel', e => { down.delete(e.pointerId); });
+  el.addEventListener('pointerup', e => { const p = down.get(e.pointerId); down.delete(e.pointerId); if (!p || p.way || e.timeStamp - p.t > 350) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return on('tap', 'tap');   // a short quick flick still says where it was going
+    on(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'jump' : 'slide'), 'swipe'); });
+  el.addEventListener('pointercancel', e => { down.delete(e.pointerId); });
   for (const t of ['touchstart', 'touchmove', 'gesturestart']) el.addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 }

@@ -5,7 +5,7 @@ import { damp, clamp, lerp, smooth, noise1 } from './core/rng.js';
 const SHOTS = {
   //            position            look at              horizontal field (portrait) / vertical field (landscape)
   title: { p: [.55, 1.42, 3.05], t: [.08, 1.30, -1.2], h: 36, v: 40 },
-  chase: { p: [0, 2.85, 5.15],   t: [0, 1.95, -8],     h: 41, v: 50 },
+  chase: { p: [0, 3.25, 5.35],   t: [0, 1.72, -8],     h: 42, v: 50 },
   over:  { p: [.35, 1.62, 2.55], t: [.12, 1.12, -1],   h: 37, v: 40 },
   // on an upright screen the receipt takes the lower two thirds, so the barista stands in the top of the picture
   // on a wide one the receipt stands on the right, so they stand on the left
@@ -26,7 +26,7 @@ export class Camera {
     for (let i = 0, h = Math.min(dt, .05) / 2; i < 2; i++) { this.dipV += (-196 * this.dip - 25 * this.dipV) * h; this.dip += this.dipV * h; }
     this.shake = damp(this.shake, 0, 5, dt);
     const fast = chase ? smooth(9, 20, run.v) : 0, P = this._P.set(S.p[0], S.p[1], S.p[2]), T = this._T.set(S.t[0], S.t[1], S.t[2]); P.x += this.x; T.x += this.x * (chase ? .92 : 1);
-    if (chase) { P.y += run.y * .22 - this.low * .28 + this.dip; P.z -= fast * .5; T.y += run.y * .12 - this.low * .1; }
+    if (chase) { P.y += fast * .4 + run.y * .22 - this.low * .28 + this.dip; P.z -= fast * .5; T.y += run.y * .12 - this.low * .1; }
     let F = this.field(S) + fast * 7;
     if (this.from && k < 1) { P.lerpVectors(this.from.p, P, k); T.lerpVectors(this.from.t, T, k); F = lerp(this.from.f, F, k); }
     this.p.copy(P); this.t.copy(T); this.f = F;

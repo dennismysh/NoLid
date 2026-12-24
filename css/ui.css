@@ -161,3 +161,7 @@ html.ready #cover { opacity: 0; transition: opacity .7s .05s; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 560px) and (max-width: 700px) { #ui .stamp { top: auto; bottom: 58px; right: 56px; } }      /* a narrow strip: the stamp must not land on the distance */
 #ui[data-state]:not([data-state=title]) .title { visibility: hidden; }
+
+/* the workings panel: not on the title, and only what fits on a phone held sideways */
+#ui[data-state=title] .lab { display: none; }
+@media (min-aspect-ratio: 1/1) and (max-height: 560px) { .lab { top: calc(var(--top) + 62px) !important; width: 200px !important; gap: 4px !important; padding: 6px 10px 8px !important; } .lab canvas { height: 40px !important; } .lab figure:nth-child(n+4) { display: none !important; } }
