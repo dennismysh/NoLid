@@ -2,3 +2,5 @@ shots/
 node_modules/
 pub/
 __pycache__/
+_uibase/
+_uif/
