@@ -32,8 +32,8 @@ export function makeBill(run, room = 7, secs = run.t) {
 export const label = r => r.n ? `${r.n} × ${r.name}` : r.name;
 
 /** What "Copy result" puts on the clipboard. */
-export function resultText(b) {
-  return [`No Lid${b.daily ? ', today’s route' : ''}: ${count(b.m)} m before the last drop`, b.top ? `Biggest spill: ${label(b.top)}, ${b.top.ml} ml` : '', `Order ${b.seed}`].filter(Boolean).join('\n');
+export function resultText(b, name) {
+  return [`No Lid${b.daily ? ', today’s route' : ''}: ${count(b.m)} m before the last drop`, name ? `Run by ${name}` : '', b.top ? `Biggest spill: ${label(b.top)}, ${b.top.ml} ml` : '', `Order ${b.seed}`].filter(Boolean).join('\n');
 }
 
 // Code 128, the real thing: scan the receipt and you get the order number.

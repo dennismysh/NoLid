@@ -26,6 +26,10 @@ Nothing ends the run except an empty mug. A crash spills a lot. Jerky or badly t
 
 "Today's route" gives everyone the same city for the day.
 
+### Your name and your runs
+
+There is nothing to sign up for. The first visit draws you a name, such as Lukewarm Lemma or Oat Milk Euler. Tap it in the corner of the title screen to draw another, or to see your ten furthest runs, overall and on today's route. Both are kept in your browser and sent nowhere, so clearing its data clears them.
+
 ## What is going on underneath
 
 One hidden dial turns the city from order to chaos as you run. The game never mentions it.
@@ -82,7 +86,8 @@ At the current tuning, the perfect player ran 10 km without touching anything in
 | `js/actors` | the 44 obstacles and the pickups |
 | `js/hero` | the barista and the mug |
 | `js/audio` | the band and the sound effects, all synthesised |
-| `js/ui` | title, display, receipt, workings |
+| `js/ui` | title, display, receipt, regulars' board, workings |
+| `js/core` | input, seeded randomness, names and saved runs |
 | `dev` | a test page for each part |
 | `tools` | test players, screenshots, staging |
 

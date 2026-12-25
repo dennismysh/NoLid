@@ -1,9 +1,8 @@
 // Game over: the till prints what happened. A strip of paper comes up out of the bottom edge, a line at a time.
 import { makeBill, label, resultText, barcode } from './bill.js';
-import { lastLine, count } from './words.js';
+import { lastLine, count, esc, nth } from './words.js';
 import { slipPath, drawBox } from './pen.js';
 
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const row = (a, b, cls = '') => `<li class="${cls}"><span>${esc(a)}</span><i></i><span>${esc(b)}</span></li>`;
 const LOGO = '<svg class="logo" viewBox="-16 -230 716 262" aria-hidden="true"><use href="#nl-letters"/><use class="lh" href="#nl-handle"/><circle class="lr" cx="236" cy="-70" r="72"/><circle cx="236" cy="-70" r="50"/><path d="M5-33C13-17 23-8 22 5C21 17 11 24 0 24C-12 24-22 16-22 4C-22-9-7-15 5-33Z" transform="translate(513 -178) rotate(12)"/></svg>';
 const FEED = 1080;                                           // ms from the first line to the last
@@ -49,15 +48,18 @@ export class Receipt {
     const when = b.daily ? 'Today’s route' : now.toLocaleString(loc, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }), code = barcode(String(b.seed));
     const line = lastLine({ m: b.m, seed: b.seed, top: b.top, total: b.total, record: this.data.record, near: b.near, beans: b.beans, crashes: b.crashes });
     this.print.innerHTML = `${LOGO}<p class="motto">More lids on Thursday</p>
-      <ul class="head">${row(`Order ${b.seed}`, when, 'plain')}</ul>
+      <ul class="head">${row(`Order ${b.seed}`, when, 'plain')}${row('For', this.data.name, 'plain')}</ul>
       <p class="ran"><b>${count(b.m)}</b> m</p>${this.data.record ? '<p class="stamp"><span>Furthest yet</span></p>' : ''}
       <ul class="bill">${row('Coffee, full mug', `${b.poured} ml`)}${b.topped ? row('Topped up on the way', `${b.topped} ml`) : ''}</ul>
       <ul class="bill cut">${b.rows.map(r => row(label(r), `${r.ml} ml`)).join('')}</ul>
       <ul class="bill cut sum">${row('Spilled', `${b.total} ml`)}${row('Left for the customer', '0 ml')}</ul>
-      <ul class="bill cut counts">${row('Close calls', b.near)}${row('Beans', b.beans)}${row('Time', b.time)}</ul>
+      <ul class="bill cut counts">${row('Close calls', b.near)}${row('Beans', b.beans)}${row('Time', b.time)}${this.place()}</ul>
       <p class="last">${esc(line)}</p>
       <svg class="bars" viewBox="0 0 ${code.width} 1" preserveAspectRatio="none" role="img" aria-label="Barcode for order ${b.seed}"><path d="${code.path}"/></svg>`;
   }
+
+  /** Where this run stands on the regulars' board, if it is on it at all. On today's route, that board is the one that counts. */
+  place() { const p = this.data.place || {}, n = this.daily ? p.today : p.all; return n ? row(this.daily ? 'Today’s route, your runs' : 'Among your runs', nth(n)) : ''; }
 
   /** The feed: the paper jumps up by one line, waits for the head to print the next, and so on. */
   feed() {
@@ -72,7 +74,7 @@ export class Receipt {
 
   /** Clipboard, inside the click. If the browser will not, show the text so it can be copied by hand. */
   async copy() {
-    const text = resultText(this.bill); let ok = false;
+    const text = resultText(this.bill, this.data.name); let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch {
       const t = this.manual; t.hidden = false; t.value = text; t.focus({ preventScroll: true }); t.select(); try { ok = document.execCommand('copy'); } catch { /* no clipboard at all */ } if (ok) { t.hidden = true; this.copyB.focus({ preventScroll: true }); }
     }

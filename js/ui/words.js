@@ -94,3 +94,8 @@ export const count = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',')
 export function clock(secs) { const s = Math.max(0, Math.round(secs)), m = Math.floor(s / 60); return m ? `${m} min ${s % 60} s` : `${s} s`; }
 
 export const LINES = { BLAME, DISTANCE };
+
+/** Text that is about to become markup. */
+export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+/** 1st, 2nd, 3rd … as far as the board goes. */
+export const nth = n => n + (['', 'st', 'nd', 'rd'][n] || 'th');

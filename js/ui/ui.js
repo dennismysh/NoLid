@@ -6,6 +6,7 @@ import { Hud } from './hud.js';
 import { Teach } from './teach.js';
 import { Receipt } from './receipt.js';
 import { Lab } from './lab.js';
+import { Board } from './board.js';
 import { drawBox } from './pen.js';
 import { count } from './words.js';
 
@@ -17,7 +18,7 @@ export class UI {
     this.title = root.querySelector('.title');
     this.title.insertAdjacentHTML('beforeend', `
       <button type="button" class="icon sound" aria-pressed="true" aria-label="Sound">${SOUND}</button>
-      <p class="best on-scene" hidden></p>
+      <button type="button" class="who on-scene" aria-label="Your name and best runs"><span class="me"></span><small class="best"></small></button>
       <div class="go"><button type="button" class="main run">Run</button><button type="button" class="quiet on-scene route"><span>Today’s route</span><small>The same city for everyone today</small></button></div>`);
     this.hud = new Hud(root, on); this.teach = new Teach(root);
     root.insertAdjacentHTML('beforeend', `<section class="pause" role="dialog" aria-modal="true" aria-labelledby="pause-h" hidden><div class="sign">
@@ -34,13 +35,14 @@ export class UI {
     root.insertAdjacentHTML('beforeend', '<p class="sr" role="status" aria-live="polite"></p><div class="lab"></div>'); this.live = q('.sr'); this.lab = new Lab(q('.lab'));
     this.receipt = new Receipt(root, on, text => this.say(text)); this.print = new Print(root); this.mark = new Wordmark(q('.mark'));
 
+    this.board = new Board(root, on.regulars, () => this.who()); this.who();
     drawBox(q('.run'), { seed: 3 }); drawBox(q('.resume'), { seed: 8, slack: 1.4 }); drawBox(this.sign, { seed: 21, slack: 3, bow: 2.2 });
     const click = (s, f) => q(s).addEventListener('click', f);
-    click('.run', () => on.start({ daily: false })); click('.route', () => on.start({ daily: true })); click('.sound', () => on.mute());
+    click('.run', () => on.start({ daily: false })); click('.route', () => on.start({ daily: true })); click('.sound', () => on.mute()); click('.who', () => this.board.open(this.keys ? q('.who') : null));
     click('.resume', () => on.resume()); click('.home', () => on.home()); click('.restart', () => { const daily = this.run?.daily; on.home(); on.start({ daily }); });
     click('[data-set=muted]', () => on.mute()); click('[data-set=calm]', () => on.calm()); click('[data-set=lab]', () => this.toggleLab());
     this.keys = false; addEventListener('keydown', () => { this.keys = true; }, true); addEventListener('pointerdown', () => { this.keys = false; }, true);
-    addEventListener('keydown', e => { if (e.key === 'Tab' && this.state === 'paused') this.trap(e); });
+    addEventListener('keydown', e => { if (e.key !== 'Tab') return; if (!this.board.el.hidden) this.trap(e, this.board.el); else if (this.state === 'paused') this.trap(e, this.pause); }, true);
   }
 
   /** The game has changed state: 'title' | 'play' | 'paused' | 'over'. */
@@ -49,11 +51,13 @@ export class UI {
     if (state !== 'over') this.receipt.close();
     this.title.inert = state !== 'title'; this.mark.on = state === 'title'; this.pause.hidden = state !== 'paused';
     this.hud.el.hidden = state === 'title' || state === 'over'; this.hud.el.inert = state !== 'play';
-    if (state === 'title') { const b = this.title.querySelector('.best'); b.hidden = !(data.best > 0); b.textContent = `Your best is ${count(Math.floor(data.best))} m`; this.teach.hide(); }
+    if (state === 'title') { this.bestM = Math.floor(data.best); this.who(); this.teach.hide(); } else this.board.close();
     if (state === 'play' && was !== 'paused') { this.hud.reset({ best: data.best }); document.activeElement?.blur?.(); }
     if (state === 'paused' && this.keys) this.pause.querySelector('.resume').focus({ preventScroll: true });
     if (state === 'over') { this.teach.hide(); this.receipt.open(data, { secs: this.t1 - this.t0, still: this.still, keys: this.keys }); }
   }
+  /** The corner of the title: your name, and how far you have got. */
+  who() { const m = this.bestM, w = this.title.querySelector('.who'), name = this.on.regulars.me.name; w.querySelector('.me').textContent = name; w.querySelector('.best').textContent = m > 0 ? `Your best is ${count(m)} m` : 'Your runs'; w.setAttribute('aria-label', `${name}. ${m > 0 ? `Your best is ${count(m)} metres. ` : ''}Change your name or see your runs`); }
   /** Called every frame while the clock runs (not while paused). */
   update(run, dt, state) {
     this.print.update(dt, run.chaos.heat);
@@ -75,6 +79,6 @@ export class UI {
 
   /** Tell a screen reader, politely. */
   say(text) { this.live.textContent = ''; setTimeout(() => { this.live.textContent = text; }, 60); }
-  /** Keep Tab inside the pause sign while it hangs there. */
-  trap(e) { const all = [...this.pause.querySelectorAll('button')], a = document.activeElement, first = all[0], last = all[all.length - 1]; if (!this.pause.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); } }
+  /** Keep Tab inside a sign while it hangs there. */
+  trap(e, box) { const all = [...box.querySelectorAll('button')], a = document.activeElement, first = all[0], last = all[all.length - 1]; if (!box.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); } }
 }
