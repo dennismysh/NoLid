@@ -18,10 +18,14 @@ import { BLOCK, CROSS_W, LANE } from '../config.js';
 import { beatLen, speedAt } from './pace.js';
 import { clamp, lerp, smooth, PHI } from '../core/rng.js';
 import { heatAt } from './chaos.js';
-import { City } from './city.js';
+import { City, Quarter } from './city.js';
+import { LANES, BEATS } from './laws.js';
+import { debuts } from '../chapters/book.js';
 import { newRow, ask, hop, hopped, aims, survey, FREE, JUMP, SLIDE, WALL, FLOOR } from './ways.js';
 
 const ALL = Object.values(KINDS), DRAFTS = 40;
+const STAR = 14, CLEAR = 20, TWICE = .8;   // chapters: how much likelier its own cast is than anything else; metres kept free before the customer;
+                                    // and seconds between two rows below which nobody is made to jump both (a cast of low things would ask for it all the time)
 const FAR = 170;                    // metres of finished street kept ahead of the runner
 const HORIZON = 5;                  // seconds: director.info gives log2(ways) for a stretch this long
 
@@ -60,14 +64,25 @@ function xAt(e, g) {
 
 export class Director {
   constructor(rng, run) {
-    this.rng = rng; this.treats = rng.fork('treats'); this.city = new City(rng.fork('city')); this.daily = !!run?.daily; this.hum = run?.coffee?.freq || 1.5;
+    this.rng = rng; this.treats = rng.fork('treats'); const C = this.chapter = run?.chapter || null; this.city = C ? new Quarter(rng.fork('city'), C) : new City(rng.fork('city')); this.daily = !!run?.daily || !!C; this.hum = run?.coffee?.freq || 1.5;
     this.rows = []; this.moves = []; this.last = null; this.crowd = [0, 1, 0]; this.lane = 1; this.job = null; this.count = 0; this.from = 0;
     this.turn = rng.next(); this.used = new Map();                  // the golden circle; and when each kind was last seen
     this.theta = 0; this.mercy = 0; this.spared = -1e9;
     this.due = { bean: 0, pot: 300 + 60 * rng.next(), lid: 470 + 110 * rng.next(), donut: 780 + 240 * rng.next() };
+    if (C) this._open(C);
     /** For the panel. paths, target: log2 of the effective number of ways through the next five seconds. */
     this.info = { paths: HORIZON * CURVE.bits(0), target: HORIZON * CURVE.bits(0), hazard: 0, temperature: CURVE.temperature(0), skill: 0, tension: .64 };
   }
+  // ---- chapters ---------------------------------------------------------------------------------------------------
+  /** A chapter starts somewhere in the city, with everything already met except what makes its first appearance here. */
+  _open(C) {
+    const T = this.treats, fresh = debuts(C.n), never = Infinity; this.turn = 0; for (const k of ALL) if (!fresh.includes(k.id)) this.used.set(k.id, -99);
+    if (C.from) this.jump(C.from + 24);                              // a few strides before anything is in the way
+    this.due = { bean: C.from + 14, pot: C.long > 380 ? C.from + C.long * T.range(.38, .72) : never, lid: T.chance(.3) ? C.from + C.long * T.range(.2, .7) : never, donut: C.n > 60 && T.chance(.16) ? C.from + C.long * T.range(.25, .7) : never };
+  }
+  /** Which of the chapter's two sets of rules is in force at distance s, and who is on. */
+  _rules(s) { const C = this.chapter, later = s > C.turnAt; return { lane: LANES[later ? C.lane2 : C.lane], beat: BEATS[later ? C.beat2 : C.beat], phase: C.phase[later ? 1 : 0], cast: later && C.guests || C.cast }; }
+
   /** What kind of block is the n-th one? Known for any n, so the city can dress it in advance. */
   block(n) { return this.city.block(n); }
   /** Where the next row will stand. Setting it starts the street there, without lessons (for developers). */
@@ -89,6 +104,7 @@ export class Director {
   step(dt, run) {
     if (!this.last) { if (this.from) this._start(run); else this._lessons(run); return; }
     this._watch(run);
+    if (this.chapter && this.last.s > this.chapter.goal) return;       // the customer is standing there; nothing beyond matters
     if (this.last.s < run.s + FAR || this.job) this._work(run);
   }
 
@@ -130,13 +146,14 @@ export class Director {
     const s = rows[0].s; let x = 0; for (const q of rows) x += run.chaos.at(q.b).x / rows.length;
     const skill = this.daily ? 0 : .25 * this.skill, tight = 1 + .8 * (x - .62);
     let bits = CURVE.bits(s) * (1 - .5 * (x - .62)) * (1 - skill * .7), hazard = CURVE.hazard(s) * tight * (1 + skill);
+    if (this.chapter) { bits *= this.chapter.room; hazard /= this.chapter.room ** 2.5; }
     if (this.mercy > 0) { bits = Math.log2(2 ** (bits * time) + 2 * this.mercy) / time; hazard *= 1 - .5 * this.mercy; }       // two more ways through
     return { bits, hazard, tension: x };
   }
   _draft(J, run) {
     const p0 = this.last, rows = [], ease = J.ease || 0, mu = lerp(-1.8, 4, (J.j + this.rng.next()) / DRAFTS) + 2.5 * heatAt(p0.s) - ease, now = { turn: this.turn, used: new Map(), fresh: false, n: this.count }; let p = this.last;
     for (let i = 0; i < J.n; i++) {
-      const q = this._when(p, run, ease); let ok = false;
+      const q = this._when(p, run, ease, now.n); let ok = false;
       for (let tries = 0; tries < 8 && !ok; tries++) { const keep = now.turn, fresh = now.fresh; q.enc.length = 0; this._fill(q, tries < 7 ? mu : -9, now, run); ask(q, p); ok = this._fits(p, q, rows); if (!ok) { now.turn = keep; now.fresh = fresh; } }
       if (!ok) return null;
       for (const e of q.enc) { now.used.set(e.kind, now.n); now.act = e.k.act; } now.n++; rows.push(q); p = q;
@@ -145,12 +162,12 @@ export class Director {
   }
 
   /** The row after p: how many beats later, and how far that is. */
-  _when(p, run, ease) {
+  _when(p, run, ease, count) {
     const C = run.chaos, R = this.rng, here = C.at(p.b + .5), h = heatAt(p.s); let b, raw, strict = here.order;
     if (here.waltz || C.at(p.b + 1.5).waltz) {                       // one, two, three: the three-cycle's low, middle and high bar
       strict = 1; b = Math.floor(p.b + .6); let slot; do { slot = C.at(++b); } while (slot.waltz && slot.beat >= (slot.x < .3 ? 1 : slot.x < .75 ? 2 : 3)); raw = b;
     } else {
-      const gap = CURVE.gap(p.s) * (1 + .55 * (.62 - here.x)) * 2 ** (-.2 * here.pink) * (1 + .14 * (1 - strict) * clamp(R.gauss(), -2, 2)) + .5 * ease; raw = p.raw + gap;
+      const law = this.chapter && this._rules(p.s), gap = CURVE.gap(p.s) * (law ? law.beat(count, law.phase) : 1) * (1 + .55 * (.62 - here.x)) * 2 ** (-.2 * here.pink) * (1 + .14 * (1 - strict) * clamp(R.gauss(), -2, 2)) + .5 * ease; raw = p.raw + gap;
       const grid = strict > .8 ? 1 : .5, on = Math.max(p.b + .5, Math.round(raw / grid) * grid); b = lerp(Math.max(raw, p.b + .45), on, strict);     // error carried forward in raw: a Euclidean rhythm
       if (raw < b - 1) raw = b - 1;
     }
@@ -158,14 +175,14 @@ export class Director {
     // The pull of the mug. Two pushes that are a whole number of swings apart add up; anyone who moves on every
     // row without listening to the coffee pumps the wave. (Half a swing off, the second push cancels the first.)
     const swing = 1 / (this.daily ? this.hum : run.coffee.freq), whole = Math.max(1, Math.round(t / swing)) * swing;
-    t = Math.max(.5, lerp(t, whole, .8 * h * (1 - strict))); s = p.s + t * v; b = p.b + (s - p.s) / beatLen((s + p.s) / 2);
+    t = Math.max(this.chapter ? .58 : .5, lerp(t, whole, .8 * h * (1 - strict))); s = p.s + t * v; b = p.b + (s - p.s) / beatLen((s + p.s) / 2);
     const q = newRow(s, speedAt(s), t); q.b = b; q.raw = raw; return q;
   }
 
   /** What stands there. This is a grand canonical ensemble: the number of things is not fixed, and μ, the chemical
    *  potential, says how much the street wants another lane filled. Every draft has a different μ, from idle to packed. */
   _fill(q, mu, now, run) {
-    const R = this.rng, scene = this.city.block(q.s / BLOCK).scene, h = heatAt(q.s), T = CURVE.temperature(h), here = run.chaos.at(q.b), corner = q.s % BLOCK < CROSS_W, taken = [false, false, false]; let room = 3;
+    const R = this.rng, scene = this.city.block(q.s / BLOCK).scene, h = heatAt(q.s), T = CURVE.temperature(h), here = run.chaos.at(q.b), corner = q.s % BLOCK < CROSS_W, taken = [false, false, false]; let room = 3; now.s = q.s;
     for (let i = 0; i < 4 && room > 0; i++) {
       if (i > 0 && !R.chance(1 / (1 + Math.exp(-mu)))) break;
       const k = this._kind(scene, T, mu, h, room, q, now, corner, i > 0); if (!k) break;
@@ -178,14 +195,14 @@ export class Director {
   }
   /** Boltzmann: P(kind) ∝ e^(−E/T). Energy is −ln of its weight in this scene, plus a cost for having been here just now. */
   _kind(scene, T, mu, h, room, q, now, corner, second) {
-    const W = this._w ??= new Float64Array(ALL.length); let sum = 0;
+    const W = this._w ??= new Float64Array(ALL.length), C = this.chapter, cast = C && this._rules(q.s).cast; let sum = 0;
     for (let i = 0; i < ALL.length; i++) {
-      const k = ALL[i]; W[i] = 0; if (k.heat > h || k.span > room || (second && k.surface) || q.enc.some(e => e.kind === k.id)) continue;
-      const fresh = !this.used.has(k.id) && !now.used.has(k.id); if (fresh && (second || now.fresh || !k.scene[scene])) continue;     // you meet a thing at home first, alone
+      const k = ALL[i], star = cast ? cast.includes(k.id) : false; W[i] = 0; if ((k.heat > h && !star) || (C && !star && C.motion < 0 && !k.move.includes('still')) || k.span > room || (second && k.surface) || q.enc.some(e => e.kind === k.id)) continue;
+      const fresh = !this.used.has(k.id) && !now.used.has(k.id); if (fresh && (second || now.fresh || !(star || k.scene[scene]))) continue;     // you meet a thing at home first, alone
       const since = now.n - (now.used.get(k.id) ?? this.used.get(k.id) ?? -99);
-      let E = -Math.log(k.scene[scene] || .025) + 6 * Math.exp(-(since - 1) / 4) + (k.act === now.act ? .9 : 0) - (fresh ? 1.2 : 0) - (k.move.length > 1 || k.move[0] !== 'still' ? 1.3 * h : 0);
+      let E = -Math.log(k.scene[scene] || .025) + (star ? 1.6 : 6) * Math.exp(-(since - 1) / 4) + (k.act === now.act ? .9 : 0) - (fresh ? 1.2 : 0) - (k.move.length > 1 || k.move[0] !== 'still' ? 1.3 * h : 0);
       if (k.move.includes('cross')) E += corner ? -.7 : .3;                                   // side streets are where things come out of
-      sum += W[i] = Math.exp(-E / T + mu * ((k.span === 2 ? .25 : 0) + (k.act === 'dodge' ? .22 : 0)));
+      sum += W[i] = Math.exp(-E / T + mu * ((k.span === 2 ? .25 : 0) + (k.act === 'dodge' ? .22 : 0))) * (star ? STAR * (k.scene[scene] ? 1 : 6) : 1);
     }
     if (!sum) return null; let r = this.rng.next() * sum; for (let i = 0; i < ALL.length; i++) if (W[i] && (r -= W[i]) <= 0) return ALL[i]; return null;
   }
@@ -193,14 +210,18 @@ export class Director {
   _lane(span, taken, now, here) {
     if (span === 3) return 0; const R = this.rng, n = span === 2 ? 2 : 3;
     for (let i = 0; i < 9; i++) {
-      now.turn = (now.turn + (here.waltz ? 1 / 3 : PHI)) % 1; const u = !here.waltz && R.chance(.75 * (1 - here.order)) ? R.next() : now.turn, lane = Math.floor(u * n) - (n - 1) / 2;
+      let u;
+      if (this.chapter) { const law = this._rules(now.s); u = R.chance(.3 * (1 - here.order)) ? R.next() : law.lane(now.turn, law.phase); now.turn++; }
+      else { now.turn = (now.turn + (here.waltz ? 1 / 3 : PHI)) % 1; u = !here.waltz && R.chance(.75 * (1 - here.order)) ? R.next() : now.turn; }
+      const lane = Math.floor(u * n) - (n - 1) / 2;
       let free = true; for (let c = 0; c < 3; c++) if (Math.abs(c - 1 - lane) < span / 2 && taken[c]) free = false; if (free) return lane;
     }
     return null;
   }
   /** How it moves. Numbers in w are per metre of running, so a thing keeps its appointment at any speed. */
   _motion(e, h, v, corner, known) {
-    const R = this.rng, k = e.k; let m = R.pick(k.move); if (k.move.includes('still') && (!known || R.chance(lerp(.7, .2, h)))) m = 'still'; if (corner && k.move.includes('cross') && R.chance(.7)) m = 'cross'; e.m = m;
+    const R = this.rng, k = e.k; let m = R.pick(k.move); if (k.move.includes('still') && (!known || R.chance(lerp(.7, .2, h)))) m = 'still'; if (corner && k.move.includes('cross') && R.chance(.7)) m = 'cross';
+    const will = this.chapter?.motion; if (will < 0 && k.move.includes('still')) m = 'still'; else if (will > 0 && m === 'still' && k.move.length > 1) m = R.pick(k.move.filter(x => x !== 'still')); e.m = m;
     if (m === 'oncoming') e.w = { k: clamp(lerp(.32, .58, h) + .11 * R.gauss(), .3, k.depth > 8 ? .5 : .8) };
     else if (m === 'away') e.w = { k: k.depth > 3.5 ? R.range(.15, .2) : R.range(.15, .35) };
     else if (m === 'cross') { const dir = e.lane < 0 ? (R.chance(.75) ? -1 : 1) : e.lane > 0 ? (R.chance(.75) ? 1 : -1) : R.sign(); e.w = { dir, k: Math.min(R.range(.09, .13) + .08 * h, (6.3 + dir * e.lane * LANE) / (1.35 * v)) }; }
@@ -214,7 +235,7 @@ export class Director {
   /** May q follow p? Every lane that is open at p needs a comfortable way on, whether or not anyone sensible would be there. */
   _fits(p, q, rows) {
     let open = false; q.land[0] = q.land[1] = q.land[2] = -9; for (let b = 0; b < 3; b++) if (q.need[b] !== WALL) open = true; if (!open) return false;
-    for (let a = 0; a < 3; a++) { if (p.need[a] === WALL) continue; let way = false; for (let b = 0; b < 3; b++) if (hop(p, a, q, b) && hopped.width >= FLOOR) { way = true; q.land[b] = Math.max(q.land[b], hopped.land); } if (!way) return false; }
+    for (let a = 0; a < 3; a++) { if (p.need[a] === WALL) continue; let way = false; const twice = this.chapter && p.need[a] === JUMP && q.t < TWICE; for (let b = 0; b < 3; b++) if (hop(p, a, q, b) && hopped.width >= FLOOR) { if (!twice || q.need[b] !== JUMP) way = true; q.land[b] = Math.max(q.land[b], hopped.land); } if (!way) return false; }
     for (let i = 0; i < q.enc.length; i++) {
       const e = q.enc[i]; for (let j = 0; j < i; j++) if (clash(e, q.enc[j])) return false;
       for (const list of [rows, this.rows]) for (let r = list.length - 1; r >= 0 && list[r].s > q.s - 75; r--) for (const o of list[r].enc) if (clash(e, o)) return false;
@@ -229,6 +250,7 @@ export class Director {
       const b = via[i], s0 = p.s, v = q.t > 0 ? (q.s - p.s) / q.t : q.v; q.risk = 1 - hop(p, a, q, b); let lane = a - 1;
       aims((act, t) => { const s = s0 + t * v; if (act === 'left' || act === 'right') { const to = lane + (act === 'left' ? -1 : 1); this.moves.push({ s, end: s + TUNE.laneT * v, key: act, a: lane, b: to }); lane = to; } else this.moves.push({ s, end: s + (act === 'jump' ? TUNE.jumpT : TUNE.slideT) * v, key: act, act }); });
       q.lane = b; q.temperature = CURVE.temperature(heatAt(q.s)); q.bits = J ? J.bits : 1; q.wanted = J ? J.want.bits : 1; q.hazard = J ? J.hazard : 0; q.tension = J ? run.chaos.at(q.b).x : .64;
+      if (this.chapter && q.s > this.chapter.goal - CLEAR) { q.enc.length = 0; q.need = [FREE, FREE, FREE]; }      // the last few strides belong to the two of them
       for (const e of q.enc) { const x = encounter({ kind: e.kind, at: e.at, lane: e.lane, m: e.m, w: e.w, seed: this.rng.next() }); (q.live ??= []).push(x); run.encounters.push(x); this.used.set(e.kind, this.count); }
       this.count++; this.rows.push(q); p = q; a = b;
     });
@@ -245,13 +267,14 @@ export class Director {
     }
     if (D.bean < p.s) D.bean = Math.max(p.s, 12);
     while (D.bean < end - 6) {
-      const s = D.bean, v = speedAt(s), h = heatAt(s), d = clamp(.135 * v, 1.25, 2.4); let n = 5 + R.int(5), at = s;
+      const s = D.bean, v = speedAt(s), h = heatAt(s), d = clamp(.135 * v, 1.25, 2.4), rich = this.chapter ? this.chapter.beans : 1; let n = 5 + R.int(5), at = s;
       const m = this.moves.find(m => m.s > s + 1 && m.s < s + 26); if (m) at = Math.max(s, (m.s + m.end) / 2 - n * d / 2);     // centred on something worth showing
       if (at + (n - 1) * d > end + 1) { n = Math.floor((end + 1 - at) / d) + 1; if (n < 5) break; }
       const stray = m && R.chance(.10 + .30 * h), side = Math.round(this.pathAt(at + n * d / 2).lane) === 0 ? R.sign() : 0, laid = this._line(run, at, n, d, stray ? side : null, near);
-      D.bean = at + n * d + Math.max(3, (laid / CURVE.beans(s) - n * d / v) * v * R.range(.75, 1.25));
+      D.bean = at + n * d + Math.max(3, (laid / CURVE.beans(s) / rich - n * d / v) * v * R.range(.75, 1.25));
     }
-    for (const kind of ['pot', 'lid', 'donut']) if (D[kind] < end) { const s = this._offer(run, kind, p, rows, D[kind]); if (s) D[kind] = s + CURVE[kind] * CURVE.thin(s) * R.range(.8, 1.2); }
+    if (this.chapter) run.pickups = run.pickups.filter(b => b.s < this.chapter.goal - 3);
+    for (const kind of ['pot', 'lid', 'donut']) if (D[kind] < Math.min(end, this.chapter ? this.chapter.goal - 30 : end)) { const s = this._offer(run, kind, p, rows, D[kind]); if (s) D[kind] = s + CURVE[kind] * (this.chapter ? 1 : CURVE.thin(s)) * R.range(.8, 1.2); }
   }
   /** n beans, d metres apart, from s on: along the best way, or straight down `lane`. Returns how many there was room for. */
   _line(run, s, n, d, lane, near) {

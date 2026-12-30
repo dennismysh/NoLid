@@ -8,6 +8,8 @@ import { speedAt } from './sim/pace.js';
 import { Rng, hash32, damp, clamp, lerp, noise1 } from './core/rng.js';
 import { listen } from './core/input.js';
 import { Regulars, today } from './core/regulars.js';
+import { Progress } from './core/progress.js';
+import { chapter, cupsFor, COUNT } from './chapters/book.js';
 import { Camera } from './camera.js';
 import { Buildings } from './world/buildings.js';
 import { Street } from './world/street.js';
@@ -39,8 +41,8 @@ class Game {
     this.listeners = [this.sky, this.weather, this.crowd, ...this.actors, this.pickups, this.barista, this.mug];
     this.camera = new Camera(e); this.audio = new GameAudio();
     this.settings = { muted: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get('settings', {}) };
-    this.best = store.get('best', 0); this.regulars = new Regulars(store); this.state = 'boot'; this.time = 1; this.slow = 0; this.ease = 0; this.bend = { x: 0, y: .00055 };
-    this.ui = new UI(document.getElementById('ui'), { regulars: this.regulars, start: d => this.start(d), pause: () => this.pause(), resume: () => this.resume(), home: () => this.title(), mute: () => this.set('muted', !this.settings.muted), calm: () => this.set('calm', !this.settings.calm), get: () => ({ ...this.settings, best: this.best }) });
+    this.best = store.get('best', 0); this.regulars = new Regulars(store); this.progress = new Progress(store, Q.has('all')); this.state = 'boot'; this.time = 1; this.slow = 0; this.ease = 0; this.bend = { x: 0, y: .00055 };
+    this.ui = new UI(document.getElementById('ui'), { regulars: this.regulars, progress: this.progress, start: d => this.start(d), pause: () => this.pause(), resume: () => this.resume(), home: () => this.title(), mute: () => this.set('muted', !this.settings.muted), calm: () => this.set('calm', !this.settings.calm), get: () => ({ ...this.settings, best: this.best }) });
     this.set('muted', this.settings.muted, false); this.set('calm', this.settings.calm, false);
     listen(this.canvas, (a, how) => this.input(a, how));
     // follow the canvas itself, not the window: inside a viewer the page can start at zero size and grow without a resize event
@@ -51,29 +53,31 @@ class Game {
     this.title();
   }
   set(k, v, keep = true) { this.settings[k] = v; if (keep) store.set('settings', { ...store.get('settings', {}), [k]: v }); if (k === 'muted') this.audio.setMuted(v); if (k === 'calm') { this.camera.calm = v; this.engine.look.wobble = v ? 0 : .35; } this.ui.settings?.(this.settings); }
-  fresh(seed, daily) {
-    this.run = new Run({ seed, daily }); this.run.best = this.best; const jump = +(Q.get('s') || 0); if (jump) { this.run.s = jump; this.run.vBase = speedAt(jump); this.run.director.jump?.(jump, this.run); }
+  fresh(seed, daily, n = 0) {
+    this.run = new Run(n ? { chapter: chapter(n) } : { seed, daily }); this.run.best = n ? 0 : this.best; const jump = n ? 0 : +(Q.get('s') || 0); if (jump) { this.run.s = jump; this.run.vBase = speedAt(jump); this.run.director.jump?.(jump, this.run); }
     for (const w of this.worlds) w.reset(this.run); for (const a of [...this.actors, this.standin, this.pickups]) a.clear(); this.slow = 0; this.time = 1; this.bend.x = 0; this.bend.y = .00055; this.engine.look.desat = 0;
   }
   seed() { return +(Q.get('seed') || 0) || (hash32(String(Math.random()) + Date.now()) % 90000 + 10000); }
   title() { this.fresh(this.seed(), false); this.go('title'); this.camera.cut('title'); }
   start(o = {}) {
     if (this.state === 'play') return; this.audio.unlock();
-    if (this.state === 'over' || o.daily) this.fresh(o.daily ? today() : this.seed(), !!o.daily);
+    if (this.state === 'over' || o.daily || o.chapter) this.fresh(o.daily ? today() : this.seed(), !!o.daily, o.chapter);
     const quick = this.state === 'over'; this.go('play'); this.run.start(); if (quick) this.camera.cut('chase'); else this.camera.to('chase', 1.7);
   }
   pause() { if (this.state === 'play') this.go('paused'); }
   resume() { if (this.state === 'paused') { this.time = .02; this.ease = 1; this.go('play'); } }   // ease back in, nobody likes a cold start
   go(s) { this.state = s; this.audio.setState(s, this.run); this.ui.show(s, this.report()); }
-  report() { const r = this.run; return { s: r.far, seed: r.seed, daily: r.daily, best: this.best, record: Math.floor(r.far) > this.best, stats: r.stats, t: r.t, run: r }; }
+  report() { const r = this.run; if (r.chapter) return { s: r.far, seed: r.seed, best: 0, record: false, chapter: r.chapter, won: r.won, ml: r.coffee.ml, stats: r.stats, t: r.t, run: r }; return { s: r.far, seed: r.seed, daily: r.daily, best: this.best, record: Math.floor(r.far) > this.best, stats: r.stats, t: r.t, run: r }; }
   input(a, how) {
     this.lastInput = how;
     if (a === 'lab') return this.ui.toggleLab(); if (a === 'mute') return this.set('muted', !this.settings.muted); if (a === 'pause') return this.state === 'paused' ? this.resume() : this.pause();
-    if (this.state === 'title' || (this.state === 'over' && this.run.overT > this.read)) return this.start({ daily: this.state === 'over' && this.run.daily });
+    if (this.state === 'title' || (this.state === 'over' && this.run.overT > this.read)) return this.start(this.state === 'over' ? this.again() : {});
     if (this.state === 'paused') return this.resume();
     if (this.state === 'play' && this.run.over) { if (this.run.overT > .9) this.receipt(); return; }     // impatient? straight to the bill
     if (this.state === 'play') this.run.press(a === 'tap' || a === 'any' ? 'jump' : a);
   }
+  /** What comes after this run: the next chapter, the same one once more, or another endless run of the same sort. */
+  again() { const c = this.run.chapter; return c ? { chapter: this.run.won ? Math.min(COUNT, c.n + 1) : c.n } : { daily: this.run.daily }; }
   /** Advance the world by dt real seconds. */
   tick(dt) {
     const r = this.run, H = 1 / 120; if (this.state === 'paused') return;
@@ -87,8 +91,8 @@ class Game {
     const r = this.run, c = this.camera;
     if (e.type === 'hit') { c.hit(e.soft ? .18 : .75); if (!e.soft && e.shield !== 'donut') this.slow = .11; if (navigator.vibrate) try { navigator.vibrate(e.soft ? 12 : [35, 30, 45]); } catch {} }
     if (e.type === 'land') c.bob(e.hard ? -.22 : -.10);
-    if (e.type === 'empty') { this.audio.event(e, r); this.camera.to('over', 2.1); const rep = this.report(); rep.name = this.regulars.me.name; rep.place = Q.has('s') ? null : this.regulars.add({ m: Math.floor(r.far), daily: r.daily, seed: r.seed }); if (rep.record) { this.best = Math.floor(r.far); store.set('best', this.best); } this.wait = DEV ? 0 : 2.3; this.receipt = () => { this.state = 'over'; this.read = r.overT + 1; this.audio.setState('over', r); this.ui.show('over', rep); }; }   // read: a moment in which taps still meant for the run do not throw the bill away
-    for (const l of this.listeners) l.event(e, r); this.particles.event(e, r, this.barista, this.mug); if (e.type !== 'empty') this.audio.event(e, r); this.ui.event(e, r);
+    if (e.type === 'empty' || e.type === 'served') { this.audio.event(e, r); this.camera.to('over', 2.1); const rep = this.report(); rep.name = this.regulars.me.name; if (r.won) { rep.cups = cupsFor(r.chapter, r.coffee.ml); rep.record = this.progress.add(r.chapter.n, r.coffee.ml); } rep.place = Q.has('s') || r.chapter ? null : this.regulars.add({ m: Math.floor(r.far), daily: r.daily, seed: r.seed }); if (rep.record && !r.chapter) { this.best = Math.floor(r.far); store.set('best', this.best); } this.wait = DEV ? 0 : r.won ? 3.2 : 2.3; this.receipt = () => { this.state = 'over'; this.read = r.overT + 1; this.audio.setState('over', r); this.ui.show('over', rep); }; }   // read: a moment in which taps still meant for the run do not throw the bill away
+    for (const l of this.listeners) l.event(e, r); this.particles.event(e, r, this.barista, this.mug); if (e.type !== 'empty' && e.type !== 'served') this.audio.event(e, r); this.ui.event(e, r);
   }
   /** Bring everything you see and hear in line with the simulation. */
   show(sdt, dt) {
@@ -98,7 +102,7 @@ class Game {
     const calm = this.settings.calm ? .3 : 1, h3 = h * h * h, drift = (id, len) => noise1((r.seed + id * 977) % 9973, r.s / len) * 2 - 1;
     this.bend.x = damp(this.bend.x, drift(1, 170) * (.0010 * h + .0052 * h3) * calm, .8, sdt); this.bend.y = damp(this.bend.y, .00055 + (drift(2, 230) - .15) * .0021 * h3 * calm, .8, sdt);
     U.uBend.value.set(this.bend.x, this.bend.y); U.uTwist.value = drift(3, 260) * .000085 * h3 * calm;
-    L.offset = .8 + h * h * 3.2 * calm; if (!this.settings.calm) L.wobble = .35 + h * h * 1.1; L.desat = damp(L.desat, r.over ? .35 : 0, 2, dt);
+    L.offset = .8 + h * h * 3.2 * calm; if (!this.settings.calm) L.wobble = .35 + h * h * 1.1; L.desat = damp(L.desat, r.over && !r.won ? .35 : 0, 2, dt);
     for (const w of this.worlds) w.update(r, sdt);
     const lists = this.lists ||= [...this.actors, this.standin].map(() => []); for (const l of lists) l.length = 0;
     for (const e of r.encounters) { if (e.own === undefined) { const i = this.actors.findIndex(a => a.handles(e.kind)); e.own = i < 0 ? this.actors.length : i; } lists[e.own].push(e); }

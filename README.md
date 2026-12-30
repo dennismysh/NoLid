@@ -26,6 +26,10 @@ Nothing ends the run except an empty mug. A crash spills a lot. Jerky or badly t
 
 "Today's route" gives everyone the same city for the day.
 
+### Chapters
+
+A thousand streets with an end, in ten stages. Get to the customer with something left in the mug. Each has a title, a cast of obstacles, an hour of the day and now and then a twist, and plays the same every time. The next three you have not delivered are always open, so you can step over one you are stuck on. How much you hand over earns one to three cups. Add `?all` to the address to open them all.
+
 ### Your name and your runs
 
 There is nothing to sign up for. The first visit draws you a name, such as Lukewarm Lemma or Oat Milk Euler. Tap it in the corner of the title screen to draw another, or to see your ten furthest runs, overall and on today's route. Both are kept in your browser and sent nowhere, so clearing its data clears them.
@@ -36,6 +40,7 @@ One hidden dial turns the city from order to chaos as you run. The game never me
 
 - **Busy and quiet spells** follow the logistic map, x → rx(1 − x). r creeps up from 2.8, through period doubling, into chaos. In the period-3 window the music becomes a waltz.
 - **The city is in step, then it is not.** Pedestrians and traffic lights follow 48 Kuramoto oscillators whose coupling sinks through its critical value. Their order also decides how strictly obstacles land on the beat, and how well the car horns are in tune with the band.
+- **The chapters** get harder along a straight line with pink noise on it: any twenty are harder than the twenty before, though about four in ten are easier than their neighbour. Each has a rule for lanes (Thue–Morse, digits of π, a palindrome …) and one for pauses, and most change to another somewhere past the middle. The street signs count something, usually correctly.
 - **Difficulty is measured, not guessed.** The director counts the ways through the next few rows with a transfer matrix, and steers that number.
 - **Lanes** come from a golden-ratio sequence, with more true randomness mixed in as order falls.
 - **Obstacles** are drawn from a Boltzmann distribution whose temperature rises, so in the end everything turns up everywhere.
@@ -65,6 +70,8 @@ To host it on GitHub Pages, deploy from the `main` branch, root folder.
 node tools/bots.mjs              # four skill levels, 60 runs each
 node tools/bots.mjs perfect 200  # no human error: 10 km per city, reports every crash
 node tools/coffee-test.mjs       # how much each move spills
+node tools/chapters.mjs          # is the book of chapters in order, and does any period show in it?
+node tools/chapters.mjs perfect  # play all 1000 without a crash; or: average 3, good 3, same
 ```
 
 | Player | Median distance | Median time |
@@ -81,6 +88,7 @@ At the current tuning, the perfect player ran 10 km without touching anything in
 | | |
 |---|---|
 | `js/sim` | the game itself, with no graphics: movement, coffee, chaos, the director |
+| `js/chapters` | the thousand chapters, one line each, and how a number becomes a street |
 | `js/gfx` | the renderer. Ink lines are drawn wherever a line id changes between pixels, so windows and bricks need no geometry |
 | `js/world` | street, buildings, crowd, sky, weather |
 | `js/actors` | the 44 obstacles and the pickups |

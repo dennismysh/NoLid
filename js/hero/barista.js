@@ -80,7 +80,7 @@ export class Barista {
   // ---- the pose -------------------------------------------------------------------------------------------------
   /** Ask the current move for its pose. When the move changes, the difference is kept and fades: position and speed both run on. */
   _pose(run, dt, facing, away) {
-    const P = this.want, { off, offV, show, speed, last, old } = this, move = run.over ? 'empty' : !run.started ? 'title' : run.pose === 'idle' ? 'run' : run.pose;
+    const P = this.want, { off, offV, show, speed, last, old } = this, move = run.won ? (run.v > 2.4 ? 'run' : 'title') : run.over ? 'empty' : !run.started ? 'title' : run.pose === 'idle' ? 'run' : run.pose;
     if (move === 'title') M.title(P, this.clock, this._watcher(facing));
     else if (move === 'jump') { const g = run.g || 26; M.jump(P, run.poseT, (run.vy + Math.sqrt(max(0, run.vy * run.vy + 2 * g * run.y))) / g, this.lead, smooth(0, .4, this.flail)); }
     else if (move === 'slide') M.slide(P, run.poseT);
@@ -158,7 +158,7 @@ export class Barista {
   }
   /** The last drop: it gathers at the rim, thinks about it, and falls past the waiting hand. */
   _drop(run) {
-    const D = this.rig.drop, t = run.over ? run.overT : 0, L = M.LAST; D.size = .001; if (t < L.drip || t > L.fall + .5) return;
+    const D = this.rig.drop, t = run.over && !run.won ? run.overT : 0, L = M.LAST; D.size = .001; if (t < L.drip || t > L.fall + .5) return;
     if (t < L.fall) { const q = this.mugAnchor.quaternion; a.set(0, 1, 0).applyQuaternion(q); b.set(0, -1, 0).addScaledVector(a, a.y).normalize(); D.p.copy(this.mugAnchor.position).addScaledVector(a, RIM.y).addScaledVector(b, RIM.r); D.p.y -= .016; this.dropY = D.p.y; D.size = smooth(L.drip, L.fall, t); return; }
     D.p.y = this.dropY - 4.9 * (t - L.fall) ** 2; D.size = D.p.y > .01 ? 1 : .001;
   }

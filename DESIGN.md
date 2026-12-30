@@ -67,6 +67,14 @@ An **encounter** `e` has `kind`, `k` (its row in `kinds.js`: `act, span, depth, 
 
 None of this is announced in the game. (A hidden panel, key L, will show it live.)
 
+## Chapters
+
+The endless run is untouched: same seed, same street. A chapter is a `Run({ chapter })` that begins somewhere in the endless city (`chapter.from`, so speed, beat and heat are those of that place) and ends at `chapter.goal` with the event `served{ml}` and `run.won`. `run.far` counts from its start, `run.left` to its end.
+
+- **Themes** are hand-written in `js/chapters/stage-NN.js`: `title | line | cast | hour | twist`. Order matters; several run in little sequences that break their own rule. After editing, run `node tools/chapters.mjs`.
+- **Everything else** follows from the number, in `js/chapters/book.js`. Changing the dealing there changes every chapter, and the records people have on them.
+- **Rules** (`js/sim/laws.js`) only propose lanes and pauses. The director still measures every draft, so the proof that the street is never closed covers chapters too. It neither adapts nor shows mercy in one: a chapter is the same for everybody.
+
 ## Files and owners. Edit only your own.
 
 | Files | Owner |

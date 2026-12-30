@@ -67,7 +67,14 @@ export class GameAudio {
 
   event(e, run) {
     if (this.dead || !this.ctx || this.muted || (this.ctx.state !== 'running' && !this.o.ctx)) return;
-    try { const t = this.ctx.currentTime + .001; this.street.event(e, run, t, this.foot); if (e.type === 'empty') this.last(run, t); } catch (err) { this.dead = err; }
+    try { const t = this.ctx.currentTime + .001; this.street.event(e, run, t, this.foot); if (e.type === 'empty') this.last(run, t); else if (e.type === 'served') this.handed(run, t); } catch (err) { this.dead = err; }
+  }
+  /** Delivered. The band walks up to the home chord together, for once, and the vibes have the last word. */
+  handed(run, t) {
+    const D = this.desk, B = this.band, k = B.key ?? 0, at = (dt, who, what, secs, v, how) => D.note(who, what, t + dt, secs, v, how); B.mode = 'off'; B.hush(); D.fall(D.solo.horn, t + .02); this.restAt = t + 4.2; if (!B.song) return;
+    const pc = (n, lo) => lo + (((k + n - lo) % 12) + 12) % 12, five = new Chord(k + 7, 'dom'), home = new Chord(k, 'maj'), root = pc(0, 29), say = (c, dt, secs, v) => [c.near(c.guide, 58), c.near(c.good, 62, 1), c.near(c.good, 66, 1), c.near(c.good, 71, 1)].forEach((m, i) => at(dt + i * .015, 'keys', m, secs, v));
+    say(five, .10, .22, .5); say(home, .62, 1.9, .55); at(.10, 'bass', pc(7, 29), .22, .7, ''); at(.36, 'bass', root + 11, .2, .6, ''); at(.62, 'bass', root, 1.6, .9, ''); at(.36, 'drums', 'tap1', 0, .45); at(.62, 'drums', 'chick0', 0, .4);
+    [pc(4, 70), pc(7, 72), pc(9, 74), pc(0, 82)].forEach((m, i) => at(.90 + i * .17, 'vibes', m, i === 3 ? 1.4 : .5, .36 + i * .03));
   }
   /** No coffee, no gig. Everyone stops at their own convenience; the bass looks for the last note and, after a moment, finds it. */
   last(run, t) {

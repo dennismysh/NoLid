@@ -7,8 +7,10 @@ import { Teach } from './teach.js';
 import { Receipt } from './receipt.js';
 import { Lab } from './lab.js';
 import { Board } from './board.js';
+import { Chapters } from './chapters.js';
 import { drawBox } from './pen.js';
 import { count } from './words.js';
+import { titleOf } from '../chapters/book.js';
 
 const SOUND = `<svg viewBox="0 0 44 44" aria-hidden="true"><g class="i-ink"><path d="M10 18.5L16 18.2L23.5 12L23 32L16 26L10.3 26Z"/><path class="i-on" d="M28 17.5C30.6 20 30.6 24 28 26.6M32 13.8C36.6 18.4 36.6 25.6 32 30.2"/><path class="i-off" d="M28.5 18L36 26M36 18L28.5 26"/></g><g class="i-paint"><path class="solid" d="M10 18.5L16 18.2L23.5 12L23 32L16 26L10.3 26Z"/><path class="i-on" d="M28 17.5C30.6 20 30.6 24 28 26.6M32 13.8C36.6 18.4 36.6 25.6 32 30.2"/><path class="i-off" d="M28.5 18L36 26M36 18L28.5 26"/></g></svg>`;
 
@@ -19,7 +21,7 @@ export class UI {
     this.title.insertAdjacentHTML('beforeend', `
       <button type="button" class="icon sound" aria-pressed="true" aria-label="Sound">${SOUND}</button>
       <button type="button" class="who on-scene" aria-label="Your name and best runs"><span class="me"></span><small class="best"></small></button>
-      <div class="go"><button type="button" class="main run">Run</button><button type="button" class="quiet on-scene route"><span>Today’s route</span><small>The same city for everyone today</small></button></div>`);
+      <div class="go"><button type="button" class="main run">Run</button><div class="ways"><button type="button" class="quiet on-scene route"><span>Today’s route</span><small>One city for everyone</small></button><button type="button" class="quiet on-scene chaps"><span>Chapters</span><small></small></button></div></div>`);
     this.hud = new Hud(root, on); this.teach = new Teach(root);
     root.insertAdjacentHTML('beforeend', `<section class="pause" role="dialog" aria-modal="true" aria-labelledby="pause-h" hidden><div class="sign">
         <svg class="cord" viewBox="0 0 240 90" aria-hidden="true"><path d="M20 90L119 14L222 90"/><circle cx="119.5" cy="12" r="5"/></svg>
@@ -35,14 +37,14 @@ export class UI {
     root.insertAdjacentHTML('beforeend', '<p class="sr" role="status" aria-live="polite"></p><div class="lab"></div>'); this.live = q('.sr'); this.lab = new Lab(q('.lab'));
     this.receipt = new Receipt(root, on, text => this.say(text)); this.print = new Print(root); this.mark = new Wordmark(q('.mark'));
 
-    this.board = new Board(root, on.regulars, () => this.who()); this.who();
+    this.board = new Board(root, on.regulars, () => this.who()); this.book = new Chapters(root, on.progress, n => on.start({ chapter: n })); this.who(); on.chapters = () => this.book.open(this.keys ? root.querySelector('.over .list') : null, this.run?.chapter?.n);
     drawBox(q('.run'), { seed: 3 }); drawBox(q('.resume'), { seed: 8, slack: 1.4 }); drawBox(this.sign, { seed: 21, slack: 3, bow: 2.2 });
     const click = (s, f) => q(s).addEventListener('click', f);
-    click('.run', () => on.start({ daily: false })); click('.route', () => on.start({ daily: true })); click('.sound', () => on.mute()); click('.who', () => this.board.open(this.keys ? q('.who') : null));
-    click('.resume', () => on.resume()); click('.home', () => on.home()); click('.restart', () => { const daily = this.run?.daily; on.home(); on.start({ daily }); });
+    click('.run', () => on.start({ daily: false })); click('.route', () => on.start({ daily: true })); click('.chaps', () => this.book.open(this.keys ? q('.chaps') : null)); click('.sound', () => on.mute()); click('.who', () => this.board.open(this.keys ? q('.who') : null));
+    click('.resume', () => on.resume()); click('.home', () => on.home()); click('.restart', () => { const daily = this.run?.daily, chapter = this.run?.chapter?.n; on.home(); on.start({ daily, chapter }); });
     click('[data-set=muted]', () => on.mute()); click('[data-set=calm]', () => on.calm()); click('[data-set=lab]', () => this.toggleLab());
     this.keys = false; addEventListener('keydown', () => { this.keys = true; }, true); addEventListener('pointerdown', () => { this.keys = false; }, true);
-    addEventListener('keydown', e => { if (e.key !== 'Tab') return; if (!this.board.el.hidden) this.trap(e, this.board.el); else if (this.state === 'paused') this.trap(e, this.pause); }, true);
+    addEventListener('keydown', e => { if (e.key !== 'Tab') return; if (!this.board.el.hidden) this.trap(e, this.board.el); else if (!this.book.el.hidden) this.trap(e, this.book.el); else if (this.state === 'paused') this.trap(e, this.pause); }, true);
   }
 
   /** The game has changed state: 'title' | 'play' | 'paused' | 'over'. */
@@ -51,13 +53,14 @@ export class UI {
     if (state !== 'over') this.receipt.close();
     this.title.inert = state !== 'title'; this.mark.on = state === 'title'; this.pause.hidden = state !== 'paused';
     this.hud.el.hidden = state === 'title' || state === 'over'; this.hud.el.inert = state !== 'play';
-    if (state === 'title') { this.bestM = Math.floor(data.best); this.who(); this.teach.hide(); } else this.board.close();
-    if (state === 'play' && was !== 'paused') { this.hud.reset({ best: data.best }); document.activeElement?.blur?.(); }
+    if (state === 'title') { this.bestM = Math.floor(data.best); this.who(); this.teach.hide(); } else { this.board.close(); this.book.close(); }
+    if (state === 'play' && was !== 'paused') { this.hud.reset({ best: data.best, chapter: data.chapter }); document.activeElement?.blur?.(); }
     if (state === 'paused' && this.keys) this.pause.querySelector('.resume').focus({ preventScroll: true });
     if (state === 'over') { this.teach.hide(); this.receipt.open(data, { secs: this.t1 - this.t0, still: this.still, keys: this.keys }); }
   }
   /** The corner of the title: your name, and how far you have got. */
-  who() { const m = this.bestM, w = this.title.querySelector('.who'), name = this.on.regulars.me.name; w.querySelector('.me').textContent = name; w.querySelector('.best').textContent = m > 0 ? `Your best is ${count(m)} m` : 'Your runs'; w.setAttribute('aria-label', `${name}. ${m > 0 ? `Your best is ${count(m)} metres. ` : ''}Change your name or see your runs`); }
+  who() { const m = this.bestM, w = this.title.querySelector('.who'), name = this.on.regulars.me.name; w.querySelector('.me').textContent = name; w.querySelector('.best').textContent = m > 0 ? `Your best is ${count(m)} m` : 'Your runs'; w.setAttribute('aria-label', `${name}. ${m > 0 ? `Your best is ${count(m)} metres. ` : ''}Change your name or see your runs`);
+    const P = this.on.progress; this.title.querySelector('.chaps small').textContent = P.started ? `Next: ${P.next}, ${titleOf(P.next)}` : 'A thousand streets, each with an end'; }
   /** Called every frame while the clock runs (not while paused). */
   update(run, dt, state) {
     this.print.update(dt, run.chaos.heat);
@@ -65,7 +68,7 @@ export class UI {
     this.lab.update(run, dt);
   }
   event(e, run) {
-    if (e.type === 'start') this.t0 = e.t; else if (e.type === 'empty') this.t1 = e.t;
+    if (e.type === 'start') this.t0 = e.t; else if (e.type === 'empty' || e.type === 'served') this.t1 = e.t;
     this.hud.event(e, run); this.teach.event(e, run);
   }
   settings(s) {
@@ -80,5 +83,5 @@ export class UI {
   /** Tell a screen reader, politely. */
   say(text) { this.live.textContent = ''; setTimeout(() => { this.live.textContent = text; }, 60); }
   /** Keep Tab inside a sign while it hangs there. */
-  trap(e, box) { const all = [...box.querySelectorAll('button')], a = document.activeElement, first = all[0], last = all[all.length - 1]; if (!box.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); } }
+  trap(e, box) { const all = [...box.querySelectorAll('button:not(:disabled)')], a = document.activeElement, first = all[0], last = all[all.length - 1]; if (!box.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); } }
 }

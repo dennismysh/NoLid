@@ -48,7 +48,8 @@ const AHEAD = 330;                                                 // metres of 
 const LOG = 256;                                                   // beats of history for the panel
 
 export class Chaos {
-  constructor(rng) {
+  constructor(rng, run) {
+    const c = run?.chapter; this.waltzFrom = !c ? WALTZ.from : c.waltz ? c.from + c.long * .3 : Infinity; this.windy = c ? c.wind : 1;       // a chapter waltzes if it says so, wherever it is
     this.rng = rng; this.wrng = rng.fork('wind');
     // what everyone reads: the present
     this.heat = 0; this.order = 1; this.pink = 0; this.waltz = false; this.wind = 0; this.print = 0;
@@ -75,7 +76,7 @@ export class Chaos {
   // ---- writing ahead ------------------------------------------------------------------------------------
   /** Begin the score at a beat and a place. Always (0, 0), except when a developer starts further along. */
   _begin(beat, s) {
-    const n = Math.floor(beat); this.end = n; this.s1 = s - (beat - n) * beatLen(s); this.waltzEnd = s > WALTZ.from + 250 ? 0 : Infinity;
+    const n = Math.floor(beat); this.end = n; this.s1 = s - (beat - n) * beatLen(s); this.waltzEnd = s > WALTZ.from + 250 ? 0 : Infinity; if (this.windy > 1) this.nextGust = s + 70 + 60 * this.wrng.next();
     this.W0 = this.W1 = -1; this.barNo = -1; this.barLeft = 0;
     this.xx = .25 + .02 * this.rng.next();                         // far enough from the fixed point to be heard; and by
     this.rows = Array.from({ length: 6 }, () => this.rng.range(-1, 1));                // 1 km that hair's breadth is all the difference
@@ -101,7 +102,7 @@ export class Chaos {
   /** Write the next beat of the score. */
   _write() {
     const n = this.end, j = n & MASK, s = this.s1, h = heatAt(s); this.S[j] = s;
-    if (this.W0 < 0 && s >= WALTZ.from && this.waltzEnd === Infinity && n % 12 === 0) { this.W0 = n; this.W1 = n + WALTZ.beats; this.barLeft = 0; }   // a downbeat in three and in four
+    if (this.W0 < 0 && s >= this.waltzFrom && (this.waltzEnd === Infinity || this.waltzFrom !== WALTZ.from) && n % 12 === 0) { this.W0 = n; this.W1 = n + WALTZ.beats; this.barLeft = 0; }   // a downbeat in three and in four
     if (n === this.W1) { this.waltzEnd = s; this.barLeft = 0; }
     const waltz = n >= this.W0 && n < this.W1;
     if (this.barLeft === 0) {                                      // a new bar: one step of the map
@@ -172,8 +173,8 @@ export class Chaos {
     if (g) { g.t += dt; push = g.dir * g.power * Math.min(1, g.t / .22) * Math.exp(-Math.max(0, g.t - .3) / .7); if (g.t > 4) this.gust = null; }
     if (run.started && !run.over && run.s > this.nextGust) {
       const R = this.wrng; this.gust = { t: 0, dir: this.ou > 0 ? 1 : -1, power: clamp(.35 + .45 * h + .2 * R.gauss(), .3, 1) }; run.emit('gust', { dir: this.gust.dir, power: this.gust.power });
-      this.nextGust = run.s + 60 - Math.log(1 - R.next()) * lerp(420, 130, smooth(.15, .85, h));
+      this.nextGust = run.s + 60 - Math.log(1 - R.next()) * lerp(420, 130, smooth(.15, .85, h)) / this.windy ** 2;
     }
-    this.wind = clamp((.07 + .33 * h) * this.ou + push, -1, 1);
+    this.wind = clamp(((.07 + .33 * h) * this.ou + push) * this.windy, -1, 1);
   }
 }

@@ -52,6 +52,9 @@ export class Coffee {
     this._tune();
   }
 
+  /** Start with a mug that is not quite full. */
+  fill(ml) { this.ml = this.shown = ml; this._tune(); }
+
   get level() { return this.ml / FULL_ML; }
   /** Rate of the tilt, scaled so that a free wave draws a circle: plot (tiltX, velX) for a phase portrait. */
   get velX() { return this._vx / this._w; }

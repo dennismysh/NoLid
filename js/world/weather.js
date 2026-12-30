@@ -6,7 +6,7 @@ import { Kit } from '../gfx/kit.js';
 import { Pool, solo } from '../gfx/pool.js';
 import { AIR, LAP, MOTES, rainMesh, splashMesh, mistMesh, floatMesh, gustMesh, boltMesh } from '../gfx/weather.js';
 import { Rng, clamp, damp, smooth, lerp } from '../core/rng.js';
-import { hourAt } from './hours.js';
+import { hourOf } from './hours.js';
 import { BLOCK, CURB_H, ROAD_HALF } from '../config.js';
 
 const wrap = (x, n) => ((x % n) + n) % n, floor = x => Math.abs(x) > ROAD_HALF ? CURB_H + .02 : .02;
@@ -21,7 +21,7 @@ export class Weather {
     this.gust = { age: 9, dir: 1, power: 0, x: 0, y: 1.3, s: 0 }; this.reset({ s: 0, v: 0, seed: 1 });
   }
   /** What the almanac says about this metre. (dev/sky.html pins it to one hour.) */
-  hour(run) { return hourAt(run.s, run.seed); }
+  hour(run) { return hourOf(run); }
   reset(run) {
     this.fall = 0; this.drift = 0; this.party = 0; this.block = -1; this.parade = false; this.gust.age = 9; this.strike = 9; this.wait = 6; U.uFlash.value = 0;
     this.leaves.reset(run); this.paper.reset(run);
