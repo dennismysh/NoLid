@@ -1,5 +1,5 @@
 // The arithmetic behind the receipt. Pure: takes a finished run, returns rows of whole millilitres that really do add up.
-import { KINDS, FULL_ML } from '../sim/kinds.js';
+import { KINDS } from '../sim/kinds.js';
 import { nameOf, count, clock } from './words.js';
 
 const SOFT = Object.values(KINDS).filter(k => k.soft && !k.surface).map(k => k.id);
@@ -20,12 +20,12 @@ function settle(rows, total) {
 
 /** run: a finished Run. room: how many lines there is space for. secs: how long it lasted. */
 export function makeBill(run, room = 7, secs = run.t) {
-  const { byCause, hits } = run.stats, total = Math.round(Object.values(byCause).reduce((s, x) => s + x, 0));
+  const { byCause, hits } = run.stats, left = run.won ? Math.round(run.coffee.ml) : 0, total = Math.round(Object.values(byCause).reduce((s, x) => s + x, 0));
   const all = settle(Object.entries(byCause).map(([id, ml]) => id === 'splash' ? { ...splash(hits), ml } : { id, ml, n: hits[id] || 0, name: nameOf(id) }), total).sort((a, b) => b.ml - a.ml);
   // sloshing comes last, like a service charge; whatever there is no room for is folded into one line
   const slosh = all.filter(r => r.id === 'slosh'), rest = all.filter(r => r.id !== 'slosh'), seats = room - slosh.length;
   const rows = rest.length <= seats ? rest : [...rest.slice(0, seats - 1), rest.slice(seats - 1).reduce((o, r) => ({ ...o, n: o.n + (r.n || 1), ml: o.ml + r.ml }), { id: 'other', n: 0, ml: 0, name: 'Other mishaps' })];
-  return { m: Math.floor(run.far), seed: run.seed, daily: run.daily, total, poured: Math.min(FULL_ML, total), topped: Math.max(0, total - FULL_ML), rows: [...rows, ...slosh], top: all[0] || null, near: run.stats.near, beans: run.stats.beans, crashes: rest.length, secs, time: clock(secs) };
+  return { m: Math.floor(run.far), seed: run.seed, daily: run.daily, total, left, chapter: run.chapter, won: run.won, poured: Math.min(run.pour, total + left), topped: Math.max(0, total + left - run.pour), rows: [...rows, ...slosh], top: all[0] || null, near: run.stats.near, beans: run.stats.beans, crashes: rest.length, secs, time: clock(secs) };
 }
 
 /** "2 × Taxi", or just "Sloshing" for things that cannot be counted. */
@@ -33,6 +33,7 @@ export const label = r => r.n ? `${r.n} × ${r.name}` : r.name;
 
 /** What "Copy result" puts on the clipboard. */
 export function resultText(b, name) {
+  if (b.chapter) return [`No Lid, chapter ${b.chapter.n}: ${b.chapter.title}`, b.won ? `Delivered with ${b.left} ml left` : `${count(b.m)} m of ${count(b.chapter.long)} before the last drop`, name ? `Run by ${name}` : ''].filter(Boolean).join('\n');
   return [`No Lid${b.daily ? ', today’s route' : ''}: ${count(b.m)} m before the last drop`, name ? `Run by ${name}` : '', b.top ? `Biggest spill: ${label(b.top)}, ${b.top.ml} ml` : '', `Order ${b.seed}`].filter(Boolean).join('\n');
 }
 

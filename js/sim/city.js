@@ -2,6 +2,8 @@
 import { lerp, smooth } from '../core/rng.js';
 import { heatAt } from './chaos.js';
 import { BLOCK } from '../config.js';
+import { KINDS, SCENES } from './kinds.js';
+import { signs } from '../chapters/signs.js';
 
 // The sign on the corner. It starts as Fibonacci's numbers (from the corner of 1st and 1st) and then keeps up with
 // what the director is doing. δ, Feigenbaum's constant, stands where the cascade ends and chaos begins (600 m);
@@ -41,5 +43,19 @@ export class City {
       this.left--; this.blocks.push({ n: i, scene: this.scene, name: sign(i), heat: h });
     }
     return this.blocks[n];
+  }
+}
+
+/** The city of one chapter: mostly the scene its cast belongs in, now and then the runner-up. */
+export class Quarter {
+  constructor(rng, c) {
+    this.rng = rng; this.c = c; this.first = Math.ceil(c.from / BLOCK); this.names = signs(c); this.known = new Map();
+    const at = s => c.cast.reduce((sum, k) => sum + (KINDS[k].scene[s] || 0) / Math.max(...Object.values(KINDS[k].scene)), 0); [this.home, this.away] = [...SCENES].sort((a, b) => at(b) - at(a));
+  }
+  /** Any n, in any order: nothing here depends on the neighbours. */
+  block(n) {
+    n = Math.max(0, Math.floor(n) || 0); let b = this.known.get(n);
+    if (!b) this.known.set(n, b = { n, scene: this.rng.fork('block' + n).chance(.74) ? this.home : this.away, name: this.names(n - this.first), heat: heatAt(n * BLOCK + BLOCK / 2) });
+    return b;
   }
 }

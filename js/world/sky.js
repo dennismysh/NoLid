@@ -4,7 +4,7 @@ import { U } from '../gfx/material.js';
 import { setHour, NOW, SKY } from '../gfx/palette.js';
 import { skyMesh, starMesh, Clouds, CLOUD } from '../gfx/sky.js';
 import { Rng, clamp, smooth, lerp, damp } from '../core/rng.js';
-import { hourAt } from './hours.js';
+import { hourAt, hourOf } from './hours.js';
 export { hourAt };
 
 const DEG = Math.PI / 180;
@@ -21,7 +21,7 @@ export class Sky {
     this.group.add(this.back, this.stars, this.far.group, this.near.group); this.t = 0; this.yaw = 0; this.seed = 1;
   }
   /** What the almanac says about this metre. (dev/sky.html pins it to one hour.) */
-  hour(run) { return hourAt(run.s, run.seed); }
+  hour(run) { return hourOf(run); }
   reset(run) { this.seed = run.seed % 65536; }
   update(run, dt) {
     this.t += dt; const n = this.now = this.hour(run), cam = this.engine.camera;

@@ -96,3 +96,23 @@ let last = null;
 /** What hour is it at s metres of the run with this seed? { a, b, t, name, sunAz, sunEl, moonAz, moonEl, side, day, rain, wet, shower (how far through one, 0..1) }.
  *  The object is reused by the next call. */
 export function hourAt(s, seed = 1) { if (!last || last.seed !== seed >>> 0) last = new Almanac(seed); return last.at(s); }
+
+// ---- the sky of a chapter: one hour, a colour of its own, and time enough for the light to move a little ------------
+const NEXT = { dawn: 'early', early: 'day', day: 'noon', noon: 'day', late: 'gold', gold: 'sunset', sunset: 'dusk', dusk: 'after', after: 'night', night: 'night', rain: 'rain', storm: 'storm', lemon: 'early', mint: 'mint', paper: 'paper', iris: 'iris', ember: 'ember' };
+const WET = { rain: 1, storm: .7 }, DAMP = { lemon: .55 };
+class Stay {
+  constructor(c) {
+    const R = this.R = new Rng(c.seed).fork('almanac'), dress = name => vary(name, R.range(-11, 11), R.range(.93, 1.12)), a = HOURS[c.hour], b = HOURS[NEXT[c.hour]], flip = R.chance(.5);
+    const az = h => { const x = ((h.sun[0] + 180) % 360 + 360) % 360 - 180; return flip ? -x : x; }; this.c = c; this.far = R.range(.15, .6);      // how much of the way to the next hour
+    const turn = R.range(-4, 4), side = (az(a) + turn || .1) > 0 ? 1 : -1, up = R.range(-1.5, 3);
+    this.sun = [az(a) + turn, a.sun[1] + (a.sun[1] > 3 ? up : 0), a.sun[1] > 0 && b.sun[1] > -20 && Math.abs(az(a) - az(b)) < 70 ? az(b) : az(a) + turn, b === a ? a.sun[1] : b.sun[1]]; this.moon = [a.moon[0] * (flip ? -1 : 1), a.moon[1], b.moon[1] > 0 ? b.moon[1] : a.moon[1]];
+    const wet = WET[c.hour] ? WET[c.hour] * R.range(.75, 1) : 0; this.now = { a: dress(c.hour), b: dress(NEXT[c.hour]), t: 0, name: c.hour, sunAz: 0, sunEl: 0, moonAz: 0, moonEl: 0, side, day: R.int(2), rain: wet, wet: wet || DAMP[c.hour] || 0, shower: 0 };
+  }
+  at(s) {
+    const n = this.now, c = this.c, k = clamp((s - c.from) / c.long), t = n.t = this.far * smooth(0, 1, k), mix = (a, b) => a + (b - a) * t;
+    n.sunAz = mix(this.sun[0], this.sun[2]); n.sunEl = mix(this.sun[1], this.sun[3]); n.moonAz = this.moon[0]; n.moonEl = mix(this.moon[1], this.moon[2]); n.shower = n.rain ? k : 0; return n;
+  }
+}
+let stay = null;
+/** What hour is it where this run is now? */
+export function hourOf(run) { if (!run.chapter) return hourAt(run.s, run.seed); if (stay?.c !== run.chapter) stay = new Stay(run.chapter); return stay.at(run.s); }

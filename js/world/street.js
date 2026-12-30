@@ -59,7 +59,7 @@ export class Street {
     this.ground.clear(); this.dressing.reset(); this.plates.clear(); this.marks.clear(); this.slip.fill(0); this.idle = 0; this.fell = 0;
     this.next = Math.floor((run.s - 14) / BLOCK); this._lay(run); this.dressing.work(1e9);
     if (run.best > 50 && run.best > run.s) this.marks.add({ s: run.best - 3.03, y: .007, a: 0 });
-    this.mile = Math.ceil((run.s + 1) / 500) * 500; this._chalk(run); this._show(run, 0);
+    this.mile = run.chapter ? Infinity : Math.ceil((run.s + 1) / 500) * 500; this._chalk(run); this._show(run, 0);
   }
   update(run, dt) { this._lay(run); this._chalk(run); this._show(run, dt); }
 

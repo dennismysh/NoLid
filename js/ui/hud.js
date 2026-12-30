@@ -34,20 +34,22 @@ export class Hud {
     root.insertAdjacentHTML('beforeend', `<section class="hud" hidden>
       <div class="far on-scene" aria-hidden="true"><span class="digits"></span><span class="unit">m</span><svg class="under" viewBox="0 0 120 10" preserveAspectRatio="none"><path class="u-ink" d="${strokePath(116, 5)}" pathLength="100"/><path class="u-paint" d="${strokePath(116, 5)}" pathLength="100"/></svg></div>
       <p class="past on-scene" aria-hidden="true">Past your best</p>
+      <div class="chap on-scene"><p></p><b></b><p></p></div>
       <button type="button" class="halt" aria-label="Pause"><svg viewBox="0 0 44 44" aria-hidden="true"><path class="i-ink" d="M17 14.5C17.6 19 17.2 25 16.8 30M27 14C26.6 19.5 27.2 25 27.4 29.8"/><path class="i-paint" d="M17 14.5C17.6 19 17.2 25 16.8 30M27 14C26.6 19.5 27.2 25 27.4 29.8"/></svg></button>
       <div class="ring">${coaster()}<p class="ml" aria-hidden="true"><b></b><i>ml</i></p></div>
       <p class="lost on-scene" aria-hidden="true"></p><p class="lost on-scene" aria-hidden="true"></p>
     </section>`);
-    const q = s => this.el.querySelector(s); this.el = root.querySelector('.hud'); this.digits = q('.digits'); this.arc = q('.arc'); this.ml = q('.ml b'); this.ring = q('.ring'); this.lidT = q('.lid-t'); this.bites = q('.bites'); this.dots = [...this.el.querySelectorAll('.dots circle')]; this.lost = [...this.el.querySelectorAll('.lost')];
+    const q = s => this.el.querySelector(s); this.el = root.querySelector('.hud'); this.digits = q('.digits'); this.unit = q('.unit'); this.chap = q('.chap'); this.arc = q('.arc'); this.ml = q('.ml b'); this.ring = q('.ring'); this.lidT = q('.lid-t'); this.bites = q('.bites'); this.dots = [...this.el.querySelectorAll('.dots circle')]; this.lost = [...this.el.querySelectorAll('.lost')];
     q('.halt').addEventListener('click', () => on.pause()); this.reset({});
   }
-  reset({ best = 0 }) {
+  reset({ best = 0, chapter = null }) {
+    this.unit.textContent = chapter ? 'm to go' : 'm'; this.chap.classList.remove('go'); if (chapter) { const [no, name, line] = this.chap.children; no.textContent = `Chapter ${chapter.n}`; name.textContent = chapter.title; line.textContent = chapter.line; void this.chap.offsetWidth; this.chap.classList.add('go'); }
     this.best = best; this.was = {}; this.spill = { ml: 0, t: 0, quiet: 0 }; this.turn = 0; this.el.classList.remove('past-best', 'low', 'has-lid', 'has-donut'); for (const l of this.lost) l.classList.remove('go');
   }
   /** Run f only when the value has changed since last time. */
   if(key, value, f) { if (this.was[key] !== value) { const old = this.was[key]; this.was[key] = value; f(value, old); } }
   update(run, dt) {
-    const c = run.coffee, far = Math.floor(run.far);
+    const c = run.coffee, far = run.chapter ? Math.ceil(run.left) : Math.floor(run.far);
     this.if('m', far, m => this.figures(count(m)));
     this.if('arc', Math.round(clamp(c.shown / FULL_ML) * 400) / 4, a => { this.arc.setAttribute('stroke-dasharray', `${a} 200`); this.arc.setAttribute('opacity', a > .2 ? 1 : 0); });
     this.if('ml', Math.max(0, Math.round(c.shown)), ml => { this.ml.textContent = ml; });
@@ -55,7 +57,7 @@ export class Hud {
     this.if('low', c.shown < FULL_ML * .22 && run.started && !run.over, on => this.el.classList.toggle('low', on));
     this.if('lid', Math.ceil(run.lid / PICKUPS.lid.secs * 36), (k, old) => { if (!k !== !old) this.el.classList.toggle('has-lid', k > 0); this.lidT.setAttribute('stroke-dasharray', `${k / .36} 200`); });
     this.if('donut', Math.ceil(run.donut / PICKUPS.donut.secs * 8), (k, old) => { if (!k !== !old) this.el.classList.toggle('has-donut', k > 0); this.bite(8 - k); });
-    if (this.best > 40 && far > this.best) this.if('past', true, () => this.el.classList.add('past-best'));
+    if (!run.chapter && this.best > 40 && far > this.best) this.if('past', true, () => this.el.classList.add('past-best'));
     // a burst of spilling is reported once, when it is over: "–42 ml"
     const s = this.spill; if (s.ml) { s.t += dt; s.quiet += dt; if (s.quiet > .12 || s.t > .4) { if (s.ml >= 9.5) this.lift(Math.round(s.ml)); s.ml = 0; } }
   }

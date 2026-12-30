@@ -2,7 +2,7 @@
 // main.js steps it at a fixed 120 Hz; the test bots step it in Node, thousands of runs at a time.
 import { Rng, clamp, damp, lerp } from '../core/rng.js';
 import { LANE, ROAD_HALF } from '../config.js';
-import { KINDS, PICKUPS, BEANS_PER_TOPUP, TOPUP_ML } from './kinds.js';
+import { KINDS, PICKUPS, BEANS_PER_TOPUP, TOPUP_ML, FULL_ML } from './kinds.js';
 import { speedAt, beatLen } from './pace.js';
 import { Coffee } from './coffee.js';
 import { Chaos } from './chaos.js';
@@ -34,10 +34,11 @@ export function motion(e, u) {
 }
 
 export class Run {
+  /** o: { seed, daily }, or { chapter } (js/chapters/book.js): a stretch of the city with an end, the same for everybody. */
   constructor(o = {}) {
-    this.seed = (o.seed ?? 1) >>> 0; this.daily = !!o.daily;
+    const C = this.chapter = o.chapter || null; this.seed = (C ? C.seed : o.seed ?? 1) >>> 0; this.daily = !!o.daily; this.from = C ? C.from : 0; this.won = false; this.pour = C ? C.pour : FULL_ML;
     const rng = this.rng = new Rng(this.seed);
-    this.t = 0; this.s = 0; this.v = 0; this.vBase = speedAt(0); this.beat = 0; this.foot = 0; this.started = false; this.over = false; this.overT = 0; this.end = 0;
+    this.t = 0; this.s = this.from; this.v = 0; this.vBase = speedAt(this.s); this.beat = 0; this.foot = 0; this.started = false; this.over = false; this.overT = 0; this.end = 0;
     this.lane = 0; this.x = 0; this.vx = 0; this.ax = 0; this.y = 0; this.vy = 0; this.ay = 0; this.az = 0; this.lean = 0;
     this.path = null; this.air = 0; this.slide = 0; this.fast = false; this.grace = 0; this.stun = 0; this.queue = [];
     this.pose = 'idle'; this.poseT = 0; this.rattle = 0;
@@ -45,7 +46,7 @@ export class Run {
     this.lid = 0; this.donut = 0; this.beans = 0;
     this.stats = { hits: {}, spilled: 0, byCause: {}, near: 0, beans: 0, pots: 0, lids: 0, donuts: 0, jumps: 0, slides: 0, lanes: 0, top: 0, clears: 0 };
     this.chaos = new Chaos(rng.fork('chaos'), this);
-    this.coffee = new Coffee(rng.fork('coffee'));
+    this.coffee = new Coffee(rng.fork('coffee')); if (C) this.coffee.fill(C.pour);
     this.coffee.onSpill = (ml, ang, power, cause) => { this.stats.spilled += ml; this.stats.byCause[cause] = (this.stats.byCause[cause] || 0) + ml; this.emit('spill', { ml, ang, power, cause }); };
     this.director = new Director(rng.fork('director'), this);
   }
@@ -53,13 +54,15 @@ export class Run {
   /** Take everything that happened since the last call. */
   drain() { const e = this.events; this.events = []; return e; }
 
-  start() { if (this.started) return; this.started = true; this.v = 4.5; this.setPose('run'); this.emit('start'); }
+  start() { if (this.started) return; this.started = true; this.v = 4.5; this.setPose('run'); this.emit('start'); if (this.chapter?.lid) { this.lid = PICKUPS.lid.secs; this.emit('lid', { on: true }); } }
   setPose(p) { if (this.pose !== p) { this.pose = p; this.poseT = 0; } }
   /** action: 'left' | 'right' | 'jump' | 'slide' */
   press(action) { if (!this.started || this.over) return; this.queue.push({ action, t: this.t }); if (this.queue.length > 3) this.queue.shift(); }
 
   /** The score: how far the coffee got. The last few steps, with an empty mug, do not count. */
-  get far() { return this.over ? this.end : this.s; }
+  get far() { return (this.over ? this.end : this.s) - this.from; }
+  /** Metres still to go to the end of the chapter. */
+  get left() { return this.chapter ? Math.max(0, this.chapter.goal - (this.over ? this.end : this.s)) : Infinity; }
   get airborne() { return this.y > 0 || this.vy > 0; }
   get sliding() { return this.slide > 0; }
   get cadence() { return this.v / (beatLen(this.s) / 2); }
@@ -123,9 +126,10 @@ export class Run {
     // ---- the coffee feels all of it
     if (this.lid > 0) { this.lid -= dt; if (this.lid <= 0) { this.lid = 0; this.emit('lid', { on: false }); } }
     if (this.donut > 0) { this.donut -= dt; if (this.donut <= 0) { this.donut = 0; this.emit('donut', { on: false }); } }
-    this.coffee.sealed = this.lid > 0 || this.donut > 0;
+    this.coffee.sealed = this.lid > 0 || this.donut > 0 || this.won;
     this.coffee.step(dt, this.ax, this.ay, this.az, this);
     if (this.over) this.overT += dt;
+    else if (this.chapter && this.s >= this.chapter.goal && this.coffee.ml > 0) { this.over = this.won = true; this.end = this.chapter.goal; this.setPose('served'); this.emit('served', { ml: this.coffee.ml }); }
     else if (this.coffee.ml <= 0) { this.over = true; this.end = this.s; this.coffee.ml = 0; this.setPose('empty'); this.emit('empty'); }
   }
 

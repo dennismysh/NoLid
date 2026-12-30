@@ -88,6 +88,17 @@ export function lastLine(o) {
   return pick(DISTANCE.find(([m]) => o.m < m)[1], 'far');
 }
 
+/** The same for a chapter. o: { n, won, cups, left (metres short), m, seed, top, total } */
+const HANDED = [[],
+  ['They said thank you, and then, is this all of it?', 'Technically a delivery. We have rung it up as one.', 'There was enough left to prove it was coffee.', 'They have asked whether it comes in large.'],
+  ['They took a sip, and looked at the mug, and looked at you.', 'Still hot. Nobody can explain it.', 'They were on the phone. They waved with the other hand.', 'Good carry. The customer has already forgotten it. We have not.'],
+  ['You could have put a saucer under it.', 'They asked where the lid was. There was no need for one.', 'It arrived fuller than some that never left the counter.', 'The mug has asked for you by name.']];
+const SHORT_OF = ['They looked round, just after. They were sure they had heard something.', 'The customer walked on. The street is still there. So are you.', 'We have made another one. It is on the counter.', 'That one got away. They always take the same street.'];
+export function chapterLine(o) {
+  const pick = list => list[hash32(`${o.seed}:${Math.floor(o.m)}:${Math.round(o.total)}`) % list.length]; if (o.won) return o.n === 1000 ? 'A thousand cups. They finally asked your name.' : pick(HANDED[o.cups]);
+  if (o.left < 40) return `${Math.max(1, Math.ceil(o.left))} m short. You could see the buttons on the coat.`; const blame = BLAME[o.top?.id]; return blame && hash32(`b${o.m}`) % 3 ? pick(blame) : pick(SHORT_OF);
+}
+
 /** 1284 → "1,284" */
 export const count = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
 /** 92.4 → "1 min 32 s" */
