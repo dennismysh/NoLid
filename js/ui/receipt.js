@@ -30,7 +30,7 @@ export class Receipt {
     this.again.lastChild.textContent = !c ? 'Run again' : !this.won ? 'Try again' : c.n < COUNT ? 'Next chapter' : 'Once more'; this.other.textContent = c ? (this.won ? 'Same again' : 'Endless run') : this.daily ? 'A different route' : 'Today’s route';
     this.el.hidden = false; this.manual.hidden = true; this.copyB.firstChild.textContent = 'Copy result'; this.fit();
     const b = this.bill; this.say(c && this.won ? `Chapter ${c.n} delivered with ${b.left} millilitres left. ${data.cups} of 3 cups.` : `${data.record ? 'Your furthest yet. ' : ''}The mug is empty after ${count(b.m)} metres. ${b.top ? `Biggest spill: ${label(b.top)}, ${b.top.ml} millilitres.` : ''}`);
-    const ready = () => { this.el.classList.remove('printing'); this.el.classList.add('printed'); if (keys && !this.el.hidden) this.again.focus({ preventScroll: true }); };
+    const ready = () => { this.el.classList.remove('printing'); this.el.classList.add('printed'); this.on.printed?.(); if (keys && !this.el.hidden) this.again.focus({ preventScroll: true }); };
     this.el.classList.remove('printed'); this.el.classList.add('printing');
     if (still || !this.slip.animate) return ready();
     this.feed().then(ready, () => {});

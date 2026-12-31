@@ -8,6 +8,7 @@ import { Receipt } from './receipt.js';
 import { Lab } from './lab.js';
 import { Board } from './board.js';
 import { Chapters } from './chapters.js';
+import { Keep } from './keep.js';
 import { drawBox } from './pen.js';
 import { count } from './words.js';
 import { titleOf } from '../chapters/book.js';
@@ -21,7 +22,7 @@ export class UI {
     this.title.insertAdjacentHTML('beforeend', `
       <button type="button" class="icon sound" aria-pressed="true" aria-label="Sound">${SOUND}</button>
       <button type="button" class="who on-scene" aria-label="Your name and best runs"><span class="me"></span><small class="best"></small></button>
-      <div class="go"><button type="button" class="main run">Run</button><div class="ways"><button type="button" class="quiet on-scene route"><span>Today’s route</span><small>One city for everyone</small></button><button type="button" class="quiet on-scene chaps"><span>Chapters</span><small></small></button></div></div>`);
+      <div class="go"><button type="button" class="main run">Run</button><div class="ways"><button type="button" class="quiet on-scene route"><span>Today’s route</span><small>One city for everyone</small></button><button type="button" class="quiet on-scene chaps"><span>Chapters</span><small></small></button><button type="button" class="quiet on-scene saver"><span>Save code</span><small></small></button></div></div>`);
     this.hud = new Hud(root, on); this.teach = new Teach(root);
     root.insertAdjacentHTML('beforeend', `<section class="pause" role="dialog" aria-modal="true" aria-labelledby="pause-h" hidden><div class="sign">
         <svg class="cord" viewBox="0 0 240 90" aria-hidden="true"><path d="M20 90L119 14L222 90"/><circle cx="119.5" cy="12" r="5"/></svg>
@@ -37,16 +38,18 @@ export class UI {
     root.insertAdjacentHTML('beforeend', '<p class="sr" role="status" aria-live="polite"></p><div class="lab"></div>'); this.live = q('.sr'); this.lab = new Lab(q('.lab'));
     this.receipt = new Receipt(root, on, text => this.say(text)); this.print = new Print(root); this.mark = new Wordmark(q('.mark'));
 
-    this.board = new Board(root, on.regulars, () => this.who()); this.book = new Chapters(root, on.progress, n => on.start({ chapter: n })); this.who(); on.chapters = () => this.book.open(this.keys ? root.querySelector('.over .list') : null, this.run?.chapter?.n);
+    this.board = new Board(root, on.regulars, () => this.who()); this.book = new Chapters(root, on.progress, n => on.start({ chapter: n })); this.keep = new Keep(root, on.saves, { changed: () => this.who(), loaded: () => on.loaded() }); this.who(); on.printed = () => { clearTimeout(this.soon); this.soon = setTimeout(() => { if (this.state === 'over' && this.book.el.hidden) this.remind(); }, 1600); }; on.chapters = () => this.book.open(this.keys ? root.querySelector('.over .list') : null, this.run?.chapter?.n);
     drawBox(q('.run'), { seed: 3 }); drawBox(q('.resume'), { seed: 8, slack: 1.4 }); drawBox(this.sign, { seed: 21, slack: 3, bow: 2.2 });
     const click = (s, f) => q(s).addEventListener('click', f);
-    click('.run', () => on.start({ daily: false })); click('.route', () => on.start({ daily: true })); click('.chaps', () => this.book.open(this.keys ? q('.chaps') : null)); click('.sound', () => on.mute()); click('.who', () => this.board.open(this.keys ? q('.who') : null));
+    click('.run', () => on.start({ daily: false })); click('.route', () => on.start({ daily: true })); click('.chaps', () => this.book.open(this.keys ? q('.chaps') : null)); click('.saver', () => this.keep.open(this.keys ? q('.saver') : null)); click('.sound', () => on.mute()); click('.who', () => this.board.open(this.keys ? q('.who') : null));
     click('.resume', () => on.resume()); click('.home', () => on.home()); click('.restart', () => { const daily = this.run?.daily, chapter = this.run?.chapter?.n; on.home(); on.start({ daily, chapter }); });
     click('[data-set=muted]', () => on.mute()); click('[data-set=calm]', () => on.calm()); click('[data-set=lab]', () => this.toggleLab());
     this.keys = false; addEventListener('keydown', () => { this.keys = true; }, true); addEventListener('pointerdown', () => { this.keys = false; }, true);
-    addEventListener('keydown', e => { if (e.key !== 'Tab') return; if (!this.board.el.hidden) this.trap(e, this.board.el); else if (!this.book.el.hidden) this.trap(e, this.book.el); else if (this.state === 'paused') this.trap(e, this.pause); }, true);
+    addEventListener('keydown', e => { if (e.key !== 'Tab') return; if (!this.keep.el.hidden) this.trap(e, this.keep.el); else if (!this.board.el.hidden) this.trap(e, this.board.el); else if (!this.book.el.hidden) this.trap(e, this.book.el); else if (this.state === 'paused') this.trap(e, this.pause); }, true);
   }
 
+  /** Ask for the code to be kept, if it is time. then: what the player was about to do, done once the popup is gone. */
+  remind(then) { if (!this.keep.el.hidden || !this.on.saves.due) return false; this.keep.open(this.keys ? document.activeElement : null, then); return true; }
   /** The game has changed state: 'title' | 'play' | 'paused' | 'over'. */
   show(state, data) {
     const was = this.state; this.state = state; this.run = data.run; this.root.dataset.state = state;
@@ -60,7 +63,8 @@ export class UI {
   }
   /** The corner of the title: your name, and how far you have got. */
   who() { const m = this.bestM, w = this.title.querySelector('.who'), name = this.on.regulars.me.name; w.querySelector('.me').textContent = name; w.querySelector('.best').textContent = m > 0 ? `Your best is ${count(m)} m` : 'Your runs'; w.setAttribute('aria-label', `${name}. ${m > 0 ? `Your best is ${count(m)} metres. ` : ''}Change your name or see your runs`);
-    const P = this.on.progress; this.title.querySelector('.chaps small').textContent = P.started ? `Next: ${P.next}, ${titleOf(P.next)}` : 'A thousand streets, each with an end'; }
+    const P = this.on.progress; this.title.querySelector('.chaps small').textContent = P.started ? `Next: ${P.next}, ${titleOf(P.next)}` : 'A thousand streets';
+    const S = this.on.saves, b = this.title.querySelector('.saver'); b.querySelector('small').textContent = !S.any ? 'Load one' : S.safe ? 'Saved' : 'Not saved'; }
   /** Called every frame while the clock runs (not while paused). */
   update(run, dt, state) {
     this.print.update(dt, run.chaos.heat);
@@ -83,5 +87,5 @@ export class UI {
   /** Tell a screen reader, politely. */
   say(text) { this.live.textContent = ''; setTimeout(() => { this.live.textContent = text; }, 60); }
   /** Keep Tab inside a sign while it hangs there. */
-  trap(e, box) { const all = [...box.querySelectorAll('button:not(:disabled)')], a = document.activeElement, first = all[0], last = all[all.length - 1]; if (!box.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); } }
+  trap(e, box) { const all = [...box.querySelectorAll('button:not(:disabled), textarea')].filter(x => x.offsetParent), a = document.activeElement, first = all[0], last = all[all.length - 1]; if (!box.contains(a)) { e.preventDefault(); first.focus(); } else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); } }
 }

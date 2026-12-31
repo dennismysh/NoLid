@@ -34,6 +34,10 @@ A thousand streets with an end, in ten stages. Get to the customer with somethin
 
 There is nothing to sign up for. The first visit draws you a name, such as Lukewarm Lemma or Oat Milk Euler. Tap it in the corner of the title screen to draw another, or to see your ten furthest runs, overall and on today's route. Both are kept in your browser and sent nowhere, so clearing its data clears them.
 
+### Save codes
+
+There is no account and no server, so **the save code is the only way to get lost progress back**. "Save code" on the title screen shows it: copy it, keep it somewhere safe, and load it on any other browser. It holds your name, your furthest run and your cups in every chapter, but not the other runs on your board. A code is a snapshot, so take a new one as you play on. The game asks after your first chapter or your first kilometre, and again every five chapters or every kilometre added to your best. Loading a code never takes anything away: whatever is better stays.
+
 ## What is going on underneath
 
 One hidden dial turns the city from order to chaos as you run. The game never mentions it.
@@ -95,7 +99,7 @@ At the current tuning, the perfect player ran 10 km without touching anything in
 | `js/hero` | the barista and the mug |
 | `js/audio` | the band and the sound effects, all synthesised |
 | `js/ui` | title, display, receipt, regulars' board, workings |
-| `js/core` | input, seeded randomness, names and saved runs |
+| `js/core` | input, seeded randomness, names, saved runs and save codes |
 | `dev` | a test page for each part |
 | `tools` | test players, screenshots, staging |
 

@@ -75,6 +75,10 @@ The endless run is untouched: same seed, same street. A chapter is a `Run({ chap
 - **Everything else** follows from the number, in `js/chapters/book.js`. Changing the dealing there changes every chapter, and the records people have on them.
 - **Rules** (`js/sim/laws.js`) only propose lanes and pauses. The director still measures every draft, so the proof that the street is never closed covers chapters too. It neither adapts nor shows mercy in one: a chapter is the same for everybody.
 
+## Save codes
+
+`js/core/savecode.js` turns progress into text and back; its header has the layout. `js/core/saves.js` decides when to ask, `js/ui/keep.js` is the popup. People hold codes from every past version, so: names are only ever added at the end of the lists in `regulars.js`, chapters keep their numbers, and any change to the layout gets a new version number while the old one still loads.
+
 ## Files and owners. Edit only your own.
 
 | Files | Owner |
