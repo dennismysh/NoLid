@@ -9,6 +9,7 @@ import { Rng, hash32, damp, clamp, lerp, noise1 } from './core/rng.js';
 import { listen } from './core/input.js';
 import { Regulars, today } from './core/regulars.js';
 import { Progress } from './core/progress.js';
+import { Saves } from './core/saves.js';
 import { chapter, cupsFor, COUNT } from './chapters/book.js';
 import { Camera } from './camera.js';
 import { Buildings } from './world/buildings.js';
@@ -41,8 +42,8 @@ class Game {
     this.listeners = [this.sky, this.weather, this.crowd, ...this.actors, this.pickups, this.barista, this.mug];
     this.camera = new Camera(e); this.audio = new GameAudio();
     this.settings = { muted: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get('settings', {}) };
-    this.best = store.get('best', 0); this.regulars = new Regulars(store); this.progress = new Progress(store, Q.has('all')); this.state = 'boot'; this.time = 1; this.slow = 0; this.ease = 0; this.bend = { x: 0, y: .00055 };
-    this.ui = new UI(document.getElementById('ui'), { regulars: this.regulars, progress: this.progress, start: d => this.start(d), pause: () => this.pause(), resume: () => this.resume(), home: () => this.title(), mute: () => this.set('muted', !this.settings.muted), calm: () => this.set('calm', !this.settings.calm), get: () => ({ ...this.settings, best: this.best }) });
+    this.best = store.get('best', 0); this.regulars = new Regulars(store); this.progress = new Progress(store, Q.has('all')); this.saves = new Saves(store, this.regulars, this.progress); this.state = 'boot'; this.time = 1; this.slow = 0; this.ease = 0; this.bend = { x: 0, y: .00055 };
+    this.ui = new UI(document.getElementById('ui'), { regulars: this.regulars, progress: this.progress, saves: this.saves, loaded: () => { this.best = store.get('best', 0); this.title(); }, start: d => this.start(d), pause: () => this.pause(), resume: () => this.resume(), home: () => this.title(), mute: () => this.set('muted', !this.settings.muted), calm: () => this.set('calm', !this.settings.calm), get: () => ({ ...this.settings, best: this.best }) });
     this.set('muted', this.settings.muted, false); this.set('calm', this.settings.calm, false);
     listen(this.canvas, (a, how) => this.input(a, how));
     // follow the canvas itself, not the window: inside a viewer the page can start at zero size and grow without a resize event
@@ -60,7 +61,7 @@ class Game {
   seed() { return +(Q.get('seed') || 0) || (hash32(String(Math.random()) + Date.now()) % 90000 + 10000); }
   title() { this.fresh(this.seed(), false); this.go('title'); this.camera.cut('title'); }
   start(o = {}) {
-    if (this.state === 'play') return; this.audio.unlock();
+    if (this.state === 'play') return; this.audio.unlock(); if (this.state === 'over' && this.ui.remind(() => this.start(o))) return;
     if (this.state === 'over' || o.daily || o.chapter) this.fresh(o.daily ? today() : this.seed(), !!o.daily, o.chapter);
     const quick = this.state === 'over'; this.go('play'); this.run.start(); if (quick) this.camera.cut('chase'); else this.camera.to('chase', 1.7);
   }

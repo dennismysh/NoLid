@@ -74,5 +74,8 @@ export function debuts(n) { debuts.at ??= LINES.reduce((m, l, i) => { for (const
 /** How well a chapter went, 1 to 3 cups, for `ml` handed over. Less is expected of anybody further on. */
 export const cupsFor = (c, ml) => 1 + c.cups.filter(x => ml >= x).length;
 
+/** The fewest whole millilitres that make `k` cups. */
+export const leastFor = (c, k) => { let ml = 1; while (cupsFor(c, ml) < k && ml < FULL_ML) ml++; return ml; };
+
 /** The title alone, without working out the rest (the list needs a hundred of these at once). */
 export const titleOf = n => LINES[n - 1].split('|', 1)[0].trim();

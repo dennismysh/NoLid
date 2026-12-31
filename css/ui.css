@@ -79,9 +79,9 @@ body { color: var(--ink); font: 700 17px/1.3 var(--text); -webkit-text-size-adju
 .go { position: absolute; left: 0; right: 0; bottom: calc(var(--bottom) + 14px); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 #ui .run { font-size: 46px; min-width: 214px; min-height: 76px; }
 #ui .main { color: var(--paper); }
-.ways { display: grid; grid-template-columns: 1fr 1fr; width: min(380px, 100vw - 16px); }
-#ui :is(.route, .chaps) { min-height: 52px; min-width: 0; padding: 4px 6px; font-size: 18px; line-height: 1.2; }
-#ui :is(.route, .chaps) small { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding: 0 3px 2px; }
+.ways { align-items: start; display: grid; grid-template-columns: repeat(3, 1fr); width: min(420px, 100vw - 8px); }
+#ui :is(.route, .chaps, .saver) { min-height: 52px; min-width: 0; padding: 4px 6px; font-size: 18px; line-height: 1.2; }
+#ui :is(.route, .chaps, .saver) small { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding: 0 3px 2px; }
 #ui button.on-scene { color: var(--paper); }
 .title .line { font-size: 19px; --w: 2.4px; }
 @media (min-aspect-ratio: 1/1) {                          /* a wide screen is short: keep the letters above the hat */
@@ -159,6 +159,17 @@ html.ready #cover { opacity: 0; transition: opacity .7s .05s; }
 #ui .streets .now { background: color-mix(in srgb, var(--coral) 22%, transparent); } #ui .streets button:focus-visible { outline: 3px solid var(--ink); outline-offset: -4px; box-shadow: none; } #ui .shutters { min-height: 40px; opacity: .45; font-size: 14px; }
 .cups { display: flex; gap: 1px; } .cups svg { width: 20px; height: 17px; } .cups path { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; } .cups .full path:not(.ear) { fill: var(--crema); }
 .feet { display: grid; grid-template-columns: 1fr 1.7fr; gap: 8px; align-items: center; padding-top: 10px; border-top: 2px solid var(--ink); } #ui .book .feet .main { margin: 0; grid-column: 2; } #ui .feet .shut { min-height: 48px; font-size: 17px; }
+@media (max-width: 430px) { #ui :is(.route, .chaps, .saver) { font-size: 15.5px; padding: 4px 2px; } }
+.keep { position: absolute; inset: 0; z-index: 5; pointer-events: auto; display: grid; place-items: center; background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.keep .sign { width: min(380px, 100vw - 28px); padding: 20px 20px 10px; } .keep .sign h2 { font-size: 36px; margin-bottom: 10px !important; }
+.why { font-size: 16px; line-height: 1.35; text-align: center; } .tell { font-size: 14px; line-height: 1.3; text-align: center; min-height: 2.6em; margin: 8px 0 !important; }
+[data-face=warn] :is(h2, .tell) { color: color-mix(in srgb, var(--coral) 62%, var(--ink)); }
+#ui .code { width: 100%; margin: 12px 0 0; resize: none; user-select: text; -webkit-user-select: text; pointer-events: auto; font: 400 23px/1.2 var(--till); text-align: center; color: var(--ink); background: var(--slip); border: 2px dashed var(--ink); border-radius: 3px; padding: 8px; }
+#ui .code[rows="1"] { font-size: 28px; overflow: hidden; } #ui .code:focus { outline: 3px solid var(--coral); outline-offset: 1px; } .also { display: flex; justify-content: space-around; } #ui .also .quiet { min-height: 44px; padding: 0 8px; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-height: 480px) {                              /* a phone on its side: the words on the left, the code and the buttons on the right */
+  .keep .sign { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; gap: 0 20px; width: min(640px, 100vw - 40px); padding: 14px 20px 8px; } .keep .sign > :is(h2, .why, .tell) { grid-column: 1; } .keep .sign h2 { font-size: 30px; }
+  .why { font-size: 15px; } #ui .keep .code { grid-area: 1 / 2 / 3 / 3; margin: 0; } #ui .keep .main { grid-area: 3 / 2; margin: 8px 0 0; align-self: center; } .also { grid-column: 2; }
+}
 .chap { position: absolute; left: 24px; right: 24px; top: calc(var(--top) + 19%); text-align: center; font-size: 16px; opacity: 0; } .chap b { display: block; font: 400 38px/1.05 var(--display); padding: 2px 0 5px; } .chap.go { animation: past 4s both; }
 .for-chapter .stamp { top: 178px; right: 6px; font-size: 17px; } [data-size~=snug].for-chapter .stamp { top: 124px; font-size: 15px; } [data-size~=tight].for-chapter .stamp { top: 94px; }
 .for-chapter .acts { grid-template-columns: 1fr 1fr 1fr; gap: 2px 0; } #ui .for-chapter .quiet { white-space: nowrap; font-size: 16px; }

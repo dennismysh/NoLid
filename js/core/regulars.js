@@ -1,9 +1,10 @@
 // Who is running, and how far they got. Guest mode: nobody signs up, nobody types a name. The first visit makes a random id
 // and draws a name, and both stay in this browser together with its best runs. Nothing is sent anywhere.
-const FIRST = ['Decaf', 'Lukewarm', 'Oat Milk', 'Double Shot', 'Half-Caf', 'Slow Drip', 'Cold Brew', 'Extra Foam', 'Flat White', 'Pour-Over', 'Dark Roast', 'Light Roast', 'Single Origin', 'Iced', 'Bottomless', 'Reheated', 'Steamed', 'Frothy', 'Percolated', 'Freshly Ground',
+// Save codes (savecode.js) hold places in these two lists: add at the end only, and never more than 126.
+export const FIRST = ['Decaf', 'Lukewarm', 'Oat Milk', 'Double Shot', 'Half-Caf', 'Slow Drip', 'Cold Brew', 'Extra Foam', 'Flat White', 'Pour-Over', 'Dark Roast', 'Light Roast', 'Single Origin', 'Iced', 'Bottomless', 'Reheated', 'Steamed', 'Frothy', 'Percolated', 'Freshly Ground',
   'Unsweetened', 'Two Sugars', 'Overfull', 'Lidless', 'Caffeinated', 'Reluctant', 'Punctual', 'Wobbly', 'Unspilled', 'Nearly Awake', 'Before Nine', 'Second Cup', 'Corner Table', 'Window Seat', 'Exact Change', 'Tiny Spoon', 'No Receipt', 'Rainy Day', 'To Go', 'House Blend'];
 // (the lettering has é but no ö, hence Moebius)
-const LAST = ['Moebius', 'Euler', 'Noether', 'Cantor', 'Klein', 'Gauss', 'Ramanujan', 'Hilbert', 'Lovelace', 'Fermat', 'Riemann', 'Kovalevskaya', 'Poincaré', 'Euclid', 'Hypatia', 'Galois', 'Germain', 'Fibonacci', 'Pascal', 'Markov',
+export const LAST = ['Moebius', 'Euler', 'Noether', 'Cantor', 'Klein', 'Gauss', 'Ramanujan', 'Hilbert', 'Lovelace', 'Fermat', 'Riemann', 'Kovalevskaya', 'Poincaré', 'Euclid', 'Hypatia', 'Galois', 'Germain', 'Fibonacci', 'Pascal', 'Markov',
   'Lemma', 'Corollary', 'Torus', 'Axiom', 'Integral', 'Tangent', 'Manifold', 'Theorem', 'Vector', 'Prime', 'Functor', 'Quotient', 'Remainder', 'Asymptote', 'Fractal', 'Ellipse', 'Cosine', 'Matrix', 'Limit', 'Conjecture'];
 export const KEEP = 10;
 
@@ -25,6 +26,8 @@ export class Regulars {
   draw() { let n; do n = `${pick(FIRST)} ${pick(LAST)}`; while (n === this.me?.name); return n; }
   /** Another name. Runs already on the board keep the one they were run under. */
   rename() { this.me = { ...this.me, name: this.draw() }; this.store.set('me', this.me); return this.me.name; }
+  /** From a save code: the name it was made under, and a furthest run that beats all of these. */
+  restore(name, best) { this.read(); if (name) { this.me = { ...this.me, name }; this.store.set('me', this.me); } if (best > 0 && !this.runs.some(r => r.m >= best)) { this.runs.push({ m: best, name: this.me.name, at: 0, day: 0 }); this.save(); } }
   read() { const r = this.store.get('runs', null); if (Array.isArray(r)) this.runs = r.filter(x => x && x.m > 0 && typeof x.name === 'string'); }
   save() { this.store.set('runs', this.runs); }
 
